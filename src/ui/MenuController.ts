@@ -143,9 +143,12 @@ export class MenuController {
 
             <div class="credits-section">
               <h2>ENVIRONMENT &amp; PROPS</h2>
-              <div class="credits-line"><span>School Layout, Lockers, Flashlight, Key &amp; Bell</span><span>The Last Class - School Kit by Jerico</span></div>
+              <div class="credits-line"><span>School Layout, Lockers, Chairs, TV Cart, Flashlight, Key &amp; Bell</span><span>The Last Class - School Kit by Jerico</span></div>
               <div class="credits-line"><span>Portable Radio (small_radio.glb)</span><span>Small Radio by AlienKat (CC BY 4.0)</span></div>
               <div class="credits-line"><span>Resonance Tuning Fork (fork.glb)</span><span>Tuning Fork 3D Asset (CC Attribution)</span></div>
+              <div class="credits-line"><span>Wall Clock Model (wall_clock_1k.gltf)</span><span>Poly Haven (CC0 Public Domain)</span></div>
+              <div class="credits-line"><span>Surface Dust &amp; Wall Leak Decals</span><span>ambientCG (CC0 Public Domain)</span></div>
+              <div class="credits-line"><span>Electrical Scorch &amp; Spark VFX</span><span>Kenney Particle Pack (CC0 1.0)</span></div>
             </div>
 
             <div class="credits-section">
