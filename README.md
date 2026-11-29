@@ -2,8 +2,6 @@
 
 <img src="public/assets/ui/title_logo.gif" alt="THE UNSEEN: FIRST CONTACT" width="560" />
 
-### *`N O V E M B E R   1 9 9 8   //   S T .   J U D E   A C A D E M Y   —   W I N G   B`*
-
 > *"They crossed out Row Three in wet black ink... and locked every staircase from the outside."*
 
 [![Three.js](https://img.shields.io/badge/Engine-Three.js-000000?style=for-the-badge&logo=threedotjs&logoColor=white)](https://threejs.org/)
@@ -125,10 +123,3 @@ For the **OUT OF BOUNDS** Special Mechanism Challenge, we implemented **PATH A �
 | **`R`** | Switch Fork Band (`Band 1` ↔ `Band 2`, when Fork equipped) |
 | **`Tab`** | Switch Perspective (`GUY` ↔ `GIRL`, once unlocked) |
 | **`Esc`** | Full Game Pause & Settings |
-
-### Run Locally
-```bash
-npm install
-npm run dev      # Starts Vite dev server at http://localhost:5173
-npm run build    # Runs tsc --noEmit && vite build
-```
