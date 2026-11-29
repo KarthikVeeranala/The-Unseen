@@ -18,17 +18,24 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: 'Caveat';
+  src: url('/assets/fonts/Caveat.ttf') format('truetype');
+  font-display: swap;
+}
+
 :root {
-  --bg-obsidian: rgba(9, 10, 13, 0.9);
+  --bg-dossier: rgba(11, 11, 13, 0.92);
   --surface-row: rgba(255, 255, 255, 0.024);
   --hairline: rgba(255, 255, 255, 0.09);
-  --hairline-strong: rgba(255, 255, 255, 0.18);
+  --hairline-strong: rgba(255, 255, 255, 0.2);
   --ink-text: #dedad2;
-  --muted-text: #84817a;
-  --blood-accent: #9e2a34;
-  --blood-glow: rgba(158, 42, 52, 0.45);
+  --muted-text: #8b877e;
+  --blood-ink: #a32934;
+  --chalk-slate: #9eb9cc;
   --font-display: 'Special Elite', Georgia, serif;
   --font-ui: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-hand: 'Caveat', cursive;
 }
 
 * {
@@ -57,45 +64,19 @@ body,
   display: block;
 }
 
-/* Soft analog film vignette — natural dread framing without boxed UI borders */
-.film-vignette {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 20;
-  background: radial-gradient(circle at 50% 48%, rgba(0, 0, 0, 0) 38%, rgba(3, 4, 6, 0.86) 100%);
-}
-
-.crt-scanlines {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  display: none;
-  background: repeating-linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0) 0px,
-    rgba(0, 0, 0, 0) 2px,
-    rgba(0, 0, 0, 0.14) 3px
-  );
-  z-index: 90;
-}
-
-.unseen-panel {
-  background: var(--bg-obsidian);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--hairline);
-  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.88);
-}
-
-#menu-root {
+#menu-root,
+#hud-root {
   position: fixed;
   inset: 0;
   z-index: 60;
   pointer-events: none;
 }
 
-/* Title Screen — pure editorial horror typography directly over live dark 3D hallway */
+#hud-root {
+  z-index: 40;
+}
+
+/* Title Screen floating cleanly over 3D Classroom + Lurking Curse Diorama */
 .title-screen {
   position: fixed;
   inset: 0;
@@ -103,12 +84,12 @@ body,
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 46px 64px 36px;
+  padding: 44px 64px 36px;
   background: linear-gradient(
     90deg,
-    rgba(5, 6, 8, 0.92) 0%,
-    rgba(5, 6, 8, 0.68) 48%,
-    rgba(5, 6, 8, 0.18) 100%
+    rgba(6, 7, 10, 0.88) 0%,
+    rgba(6, 7, 10, 0.56) 44%,
+    rgba(6, 7, 10, 0.08) 100%
   );
 }
 
@@ -119,15 +100,14 @@ body,
 .title-top-meta {
   display: flex;
   justify-content: space-between;
-  align-items: center;
   font-size: 11px;
-  letter-spacing: 2.2px;
+  letter-spacing: 2px;
   text-transform: uppercase;
-  color: var(--muted-text);
+  color: rgba(222, 218, 210, 0.45);
 }
 
 .title-center {
-  max-width: 600px;
+  max-width: 560px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -138,7 +118,7 @@ body,
   font-size: 12px;
   letter-spacing: 4px;
   text-transform: uppercase;
-  color: var(--blood-accent);
+  color: var(--blood-ink);
   margin: 0 0 12px;
 }
 
@@ -150,22 +130,23 @@ body,
   letter-spacing: 3px;
   line-height: 0.98;
   color: #ebe6dc;
-  text-shadow: 0 8px 34px rgba(0, 0, 0, 0.95);
+  text-shadow: 0 10px 36px rgba(0, 0, 0, 0.95);
 }
 
-.title-sub {
-  margin: 10px 0 0;
-  font-family: var(--font-display);
-  font-size: 20px;
-  letter-spacing: 5px;
-  color: rgba(222, 218, 210, 0.64);
+.title-hand-whisper {
+  margin: 14px 0 8px;
+  font-family: var(--font-hand);
+  font-size: 27px;
+  color: var(--chalk-slate);
+  letter-spacing: 0.5px;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
 }
 
 .title-tagline {
-  margin: 18px 0 34px;
+  margin: 4px 0 32px;
   font-size: 13px;
   line-height: 1.65;
-  max-width: 470px;
+  max-width: 455px;
   color: var(--muted-text);
 }
 
@@ -173,64 +154,43 @@ body,
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
 }
 
 .nav-item {
   appearance: none;
   border: none;
   background: transparent;
-  padding: 9px 4px;
+  padding: 8px 4px;
   display: inline-flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   font-family: var(--font-display);
-  font-size: 25px;
-  letter-spacing: 2px;
-  color: rgba(222, 218, 210, 0.72);
+  font-size: 26px;
+  letter-spacing: 1.8px;
+  color: rgba(222, 218, 210, 0.74);
   cursor: pointer;
-  position: relative;
-  transition: transform 0.18s ease, color 0.18s ease;
+  transition: transform 0.16s ease, color 0.16s ease;
 }
 
 .nav-item svg {
-  width: 18px;
-  height: 18px;
-  stroke: var(--blood-accent);
-  opacity: 0;
-  transform: translateX(-6px);
-  transition: opacity 0.18s ease, transform 0.18s ease;
-}
-
-.nav-item::after {
-  content: '';
-  position: absolute;
-  left: 32px;
-  right: 0;
-  bottom: 4px;
-  height: 1px;
-  background: linear-gradient(90deg, var(--blood-accent), transparent);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.22s ease;
+  width: 17px;
+  height: 17px;
+  stroke: var(--blood-ink);
+  opacity: 0.55;
+  transition: opacity 0.16s ease, transform 0.16s ease;
 }
 
 .nav-item:hover,
 .nav-item:focus-visible {
   outline: none;
   color: #ffffff;
-  transform: translateX(10px);
+  transform: translateX(8px);
 }
 
 .nav-item:hover svg,
 .nav-item:focus-visible svg {
   opacity: 1;
-  transform: translateX(0);
-}
-
-.nav-item:hover::after,
-.nav-item:focus-visible::after {
-  transform: scaleX(1);
 }
 
 .title-footer {
@@ -240,10 +200,10 @@ body,
   font-size: 11px;
   letter-spacing: 2px;
   text-transform: uppercase;
-  color: var(--muted-text);
+  color: rgba(222, 218, 210, 0.45);
 }
 
-/* Modal overlay for Settings (60%+ viewport, clean hairline obsidian — zero neon borders) */
+/* Tactile Weathered Paper Dossier Settings (Zero Neon/CRT Borders) */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -252,8 +212,8 @@ body,
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(3, 4, 6, 0.76);
-  backdrop-filter: blur(5px);
+  background: rgba(4, 4, 6, 0.78);
+  backdrop-filter: blur(6px);
   padding: 20px;
 }
 
@@ -261,13 +221,41 @@ body,
   display: none;
 }
 
-.modal-card.settings-card {
+.dossier-card {
+  position: relative;
   width: min(64vw, 1060px);
   min-width: min(680px, 94vw);
   max-height: 86vh;
   display: flex;
   flex-direction: column;
   padding: 28px 34px;
+  background: var(--bg-dossier);
+  box-shadow: 0 32px 76px rgba(0, 0, 0, 0.92);
+  overflow: hidden;
+}
+
+.dossier-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('/assets/textures/attendance_sheet.png') center/cover no-repeat;
+  opacity: 0.06;
+  pointer-events: none;
+}
+
+.dossier-rough-border {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.modal-head,
+.settings-grid,
+.modal-foot {
+  position: relative;
+  z-index: 2;
 }
 
 .modal-head {
@@ -275,8 +263,8 @@ body,
   justify-content: space-between;
   align-items: center;
   border-bottom: 1px solid var(--hairline);
-  padding-bottom: 14px;
-  margin-bottom: 18px;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
 }
 
 .modal-head h2 {
@@ -286,6 +274,13 @@ body,
   font-weight: 400;
   letter-spacing: 2px;
   color: #ebe6dc;
+}
+
+.modal-head-note {
+  font-family: var(--font-hand);
+  font-size: 22px;
+  color: var(--blood-ink);
+  margin-left: 14px;
 }
 
 .settings-grid {
@@ -307,7 +302,7 @@ body,
   justify-content: space-between;
   align-items: center;
   gap: 14px;
-  padding: 12px 14px;
+  padding: 11px 14px;
   background: var(--surface-row);
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
@@ -325,7 +320,7 @@ body,
 .setting-label strong {
   font-size: 12.5px;
   font-weight: 500;
-  letter-spacing: 1px;
+  letter-spacing: 0.8px;
   color: var(--ink-text);
 }
 
@@ -342,7 +337,7 @@ body,
   gap: 7px;
   font-family: var(--font-ui);
   font-size: 12px;
-  letter-spacing: 1.2px;
+  letter-spacing: 1px;
   padding: 7px 14px;
   border: 1px solid var(--hairline-strong);
   background: rgba(255, 255, 255, 0.03);
@@ -363,7 +358,7 @@ body,
 .action-btn:hover,
 .seg-btn:hover {
   background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.34);
+  border-color: rgba(255, 255, 255, 0.35);
 }
 
 .toggle-btn[data-active='true'],
@@ -374,8 +369,8 @@ body,
 }
 
 .toggle-btn[data-muted='true'] {
-  border-color: var(--blood-accent);
-  background: rgba(158, 42, 52, 0.24);
+  border-color: var(--blood-ink);
+  background: rgba(163, 41, 52, 0.24);
   color: #f3b2b8;
 }
 
@@ -408,12 +403,12 @@ body,
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 20px;
+  margin-top: 18px;
   padding-top: 14px;
   border-top: 1px solid var(--hairline);
 }
 
-/* Fullscreen Cinematic Rolling Credits */
+/* Fullscreen GSAP Rolling Memorial Credits */
 .credits-roll-screen {
   position: fixed;
   inset: 0;
@@ -433,7 +428,7 @@ body,
 .credits-viewport {
   position: relative;
   width: 100%;
-  height: calc(100% - 72px);
+  height: calc(100% - 74px);
   overflow: hidden;
   mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 84%, transparent 100%);
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 84%, transparent 100%);
@@ -448,20 +443,7 @@ body,
   text-align: center;
   gap: 40px;
   padding-bottom: 120px;
-  animation: creditsRoll 36s linear infinite;
-}
-
-.credits-track.paused {
-  animation-play-state: paused !important;
-}
-
-@keyframes creditsRoll {
-  0% {
-    transform: translateY(96vh);
-  }
-  100% {
-    transform: translateY(-102%);
-  }
+  will-change: transform;
 }
 
 .credits-lead-block {
@@ -500,7 +482,7 @@ body,
   font-size: 22px;
   font-weight: 400;
   letter-spacing: 3px;
-  color: var(--blood-accent);
+  color: var(--blood-ink);
 }
 
 .credits-line {
@@ -541,27 +523,132 @@ body,
   color: var(--muted-text);
 }
 
-/* Minimalist Phase 1 in-game bar */
-.preview-hud {
+/* Option B Psychological HUD (Portrait + Ragged Roughjs Erosion Line + Quoted Caveat Whispers) */
+.psyche-hud {
   position: fixed;
-  top: 20px;
-  left: 24px;
-  right: 24px;
-  z-index: 40;
+  inset: 0;
+  padding: 22px 28px;
   display: flex;
+  flex-direction: column;
   justify-content: space-between;
-  align-items: center;
   pointer-events: none;
 }
 
-.preview-hud.hidden {
+.psyche-hud.hidden {
   display: none;
 }
 
-.preview-chip {
-  pointer-events: auto;
-  padding: 8px 14px;
+.psyche-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.psyche-objectives {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 440px;
+}
+
+.obj-prev {
+  font-size: 13px;
+  color: rgba(222, 218, 210, 0.45);
+  width: fit-content;
+}
+
+.obj-curr {
+  font-size: 14px;
+  letter-spacing: 0.6px;
+  color: #ebe6dc;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+}
+
+.psyche-whisper {
+  margin-top: 6px;
+  font-family: var(--font-hand);
+  font-size: 24px;
+  color: var(--chalk-slate);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+}
+
+.psyche-hint {
+  font-size: 11px;
+  letter-spacing: 1.4px;
+  color: rgba(222, 218, 210, 0.62);
+  background: rgba(6, 7, 10, 0.52);
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.psyche-bottom-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+}
+
+.composure-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.portrait-wrap {
+  position: relative;
+  width: 68px;
+  height: 68px;
+}
+
+.portrait-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.9));
+}
+
+#hud-fracture-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.composure-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.composure-who {
+  font-family: var(--font-display);
+  font-size: 20px;
+  letter-spacing: 1.5px;
+  color: #ebe6dc;
+}
+
+.composure-state {
   font-size: 12px;
+  letter-spacing: 0.8px;
+}
+
+.psyche-subtitle {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 8px 18px;
+  background: linear-gradient(90deg, transparent, rgba(6, 7, 10, 0.78) 18%, rgba(6, 7, 10, 0.78) 82%, transparent);
+  text-align: center;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.psyche-subtitle.hidden {
+  display: none;
+}
+
+.sub-speaker {
+  font-weight: 500;
   letter-spacing: 1.2px;
-  color: rgba(235, 230, 220, 0.85);
+  margin-right: 8px;
 }

@@ -49,29 +49,46 @@ export class TitleDiorama {
     this.group.add(this.dustPoints);
   }
 
+  private normalizeOnSurface(
+    obj: THREE.Object3D,
+    targetHeight: number,
+    surfaceY: number
+  ): void {
+    obj.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(obj);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const maxDim = Math.max(0.001, size.y);
+    const scale = targetHeight / maxDim;
+    obj.scale.multiplyScalar(scale);
+    obj.updateMatrixWorld(true);
+    const scaledBox = new THREE.Box3().setFromObject(obj);
+    obj.position.y += surfaceY - scaledBox.min.y;
+  }
+
   private async loadDioramaAssets(): Promise<void> {
     const loader = new GLTFLoader();
     const texLoader = new THREE.TextureLoader();
 
-    // Small Radio sitting angled on Room_101 Teacher_Desk (center ~ 11.715, yTop=0.80, 10.93)
+    // Small Radio normalized cleanly to 0.24m resting on Room_101 Teacher_Desk (top y=0.80)
     try {
       const radioGltf = await loader.loadAsync('/assets/models/small_radio.glb');
       const radio = radioGltf.scene;
-      radio.scale.setScalar(0.85);
-      radio.position.set(11.55, 0.805, 10.82);
-      radio.rotation.y = -0.58;
+      radio.position.set(11.48, 0, 10.85);
+      radio.rotation.y = 0.65;
+      this.normalizeOnSurface(radio, 0.24, 0.80);
       this.group.add(radio);
     } catch (e) {
       console.warn('TitleDiorama small_radio load warning:', e);
     }
 
-    // Resonance Fork resting beside the register paper
+    // Resonance Fork normalized cleanly to ~0.26m lying next to attendance register
     try {
       const forkGltf = await loader.loadAsync('/assets/models/fork.glb');
       const fork = forkGltf.scene;
-      fork.scale.setScalar(0.14);
-      fork.position.set(11.98, 0.82, 11.02);
-      fork.rotation.set(Math.PI * 0.5, 0.35, -0.45);
+      fork.position.set(11.96, 0, 11.02);
+      fork.rotation.set(Math.PI * 0.5, 0.2, 0.52);
+      this.normalizeOnSurface(fork, 0.04, 0.805);
       this.group.add(fork);
     } catch (e) {
       console.warn('TitleDiorama fork load warning:', e);
@@ -85,24 +102,20 @@ export class TitleDiorama {
         new THREE.PlaneGeometry(0.32, 0.42),
         new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0.0 })
       );
-      sheet.position.set(11.82, 0.803, 10.76);
-      sheet.rotation.set(-Math.PI * 0.5, 0, -0.22);
+      sheet.position.set(11.82, 0.803, 10.78);
+      sheet.rotation.set(-Math.PI * 0.5, 0, 0.28);
       this.group.add(sheet);
     } catch {
       // Non-fatal
     }
 
-    // THE UNMARKED (curse.glb) normalized via Box3 to 1.98m lurking motionless behind classroom desks
+    // THE UNMARKED (curse.glb) normalized cleanly to 2.02m lurking behind Room_101 desks
     try {
       const curseGltf = await loader.loadAsync('/assets/models/curse.glb');
       const curse = curseGltf.scene;
-      const box = new THREE.Box3().setFromObject(curse);
-      const height = Math.max(0.01, box.max.y - box.min.y);
-      const scale = 1.98 / height;
-      curse.scale.setScalar(scale);
-      box.setFromObject(curse);
-      curse.position.set(6.3, -box.min.y, 8.35);
-      curse.rotation.y = 0.85;
+      curse.position.set(6.9, 0, 8.2);
+      curse.rotation.y = 0.92;
+      this.normalizeOnSurface(curse, 2.02, 0.0);
       this.group.add(curse);
 
       const idleClip =
@@ -146,12 +159,12 @@ export class TitleDiorama {
       posAttr.needsUpdate = true;
     }
 
-    // Slow, grounded breathing camera framing Teacher_Desk props in foreground & shadowy curse across Room_101
+    // Camera positioned cleanly in northeast open aisle framing Teacher_Desk props (right) and distant Curse (center-right fog)
     camera.position.set(
-      12.95 + Math.sin(elapsed * 0.18) * 0.18,
-      1.34 + Math.sin(elapsed * 0.42) * 0.025,
-      11.78 + Math.cos(elapsed * 0.14) * 0.14
+      13.1 + Math.sin(elapsed * 0.18) * 0.14,
+      1.32 + Math.sin(elapsed * 0.42) * 0.02,
+      11.55 + Math.cos(elapsed * 0.14) * 0.10
     );
-    camera.lookAt(8.5, 1.05, 9.35 + Math.sin(elapsed * 0.11) * 0.12);
+    camera.lookAt(8.8, 1.0, 9.25 + Math.sin(elapsed * 0.11) * 0.08);
   }
 }

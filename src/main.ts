@@ -1,23 +1,27 @@
 import * as THREE from 'three';
 import './ui/menu.css';
 import { CollisionWorld } from './engine/Collision';
+import { PostFX } from './engine/PostFX';
 import { LoadedSchoolEnvironment, SceneLoader } from './engine/SceneLoader';
+import { TitleDiorama } from './scenes/TitleDiorama';
 import { SettingsStore } from './systems/SettingsStore';
 import { MenuController } from './ui/MenuController';
+import { PsycheHud } from './ui/PsycheHud';
 
 class GameBootstrapPhase1 {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
+  private postFx: PostFX;
   private settings = new SettingsStore();
   private collision = new CollisionWorld();
   private loader = new SceneLoader();
   private env: LoadedSchoolEnvironment | null = null;
+  private titleDiorama: TitleDiorama;
+  private psycheHud: PsycheHud;
   private menu: MenuController;
 
   private clock = new THREE.Clock();
-  private previewHudEl: HTMLDivElement;
-  private promptEl: HTMLSpanElement;
   private playerPos = new THREE.Vector3(0.4, 0, 12.2);
   private yaw = 0;
   private pitch = 0;
@@ -27,55 +31,47 @@ class GameBootstrapPhase1 {
 
   public constructor() {
     const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x06080c);
-    this.scene.fog = new THREE.FogExp2(0x080c14, 0.095);
+    this.scene.background = new THREE.Color(0x050609);
+    this.scene.fog = new THREE.FogExp2(0x07090e, 0.088);
 
     this.camera = new THREE.PerspectiveCamera(
-      62,
+      56,
       window.innerWidth / window.innerHeight,
       0.08,
       70
     );
 
+    this.postFx = new PostFX(this.renderer, this.scene, this.camera);
+    this.titleDiorama = new TitleDiorama(this.scene);
+
     const hudRoot = document.getElementById('hud-root') ?? document.body;
-    this.previewHudEl = document.createElement('div');
-    this.previewHudEl.className = 'preview-hud hidden';
-    this.previewHudEl.innerHTML = `
-      <div class="unseen-panel preview-chip" id="phase1-status">PHASE 1 SCHOOL CORRIDOR // WASD MOVE • CLICK LOOK • [E] DOOR • [L] SLAM LOCKER • [ESC] MENU</div>
-      <div class="unseen-panel preview-chip" id="phase1-prompt">READY</div>
-    `;
-    hudRoot.appendChild(this.previewHudEl);
-    this.promptEl = this.previewHudEl.querySelector('#phase1-prompt') as HTMLSpanElement;
+    this.psycheHud = new PsycheHud(hudRoot);
 
     this.menu = new MenuController(
       this.settings,
       () => this.enterCorridor(),
+      () => this.returnToTitle(),
       () => {
-        this.inGame = false;
-        this.previewHudEl.classList.add('hidden');
-      },
-      () => {
-        // Closed pause Settings cleanly
+        // Resumed from Pause Settings cleanly
       }
     );
 
     this.setupLighting();
-    this.applyPixelScale();
-    this.settings.subscribe(() => this.applyPixelScale());
+    this.applyGraphicsSettings();
+    this.settings.subscribe(() => this.applyGraphicsSettings());
 
-    window.addEventListener('resize', () => this.applyPixelScale());
+    window.addEventListener('resize', () => this.applyGraphicsSettings());
     this.bindControls(canvas);
     void this.initScene();
     this.animate();
   }
 
   private setupLighting(): void {
-    const ambient = new THREE.AmbientLight(0x55647a, 0.55);
+    const ambient = new THREE.AmbientLight(0x4f5d72, 0.45);
     this.scene.add(ambient);
 
     const flashlight = new THREE.SpotLight(0xfff0d4, 4.4, 20, Math.PI * 0.24, 0.65, 1.2);
@@ -86,24 +82,40 @@ class GameBootstrapPhase1 {
     this.scene.add(this.camera);
   }
 
-  private applyPixelScale(): void {
-    const scale = this.settings.getRenderScaleMultiplier();
-    const w = Math.max(240, Math.floor(window.innerWidth * scale));
-    const h = Math.max(160, Math.floor(window.innerHeight * scale));
-    this.renderer.setPixelRatio(scale >= 1 ? Math.min(window.devicePixelRatio, 2) : 1);
-    this.renderer.setSize(w, h, false);
+  private applyGraphicsSettings(): void {
+    const s = this.settings.get();
+    this.renderer.setPixelRatio(this.settings.getPixelRatioCap(s.quality));
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.postFx.setSize(window.innerWidth, window.innerHeight);
+    this.postFx.setFilmGrain(s.filmGrain);
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
   }
 
   private async initScene(): Promise<void> {
     this.env = await this.loader.loadSchool(this.scene, this.collision);
-    this.promptEl.textContent = `DOORS BOUND: ${this.env.doors.length} | LOCKERS: ${this.env.lockers.length}`;
+    this.psycheHud.setObjective(
+      'Investigate the locked corridor',
+      'someone erased row three from the register'
+    );
   }
 
   private enterCorridor(): void {
     this.inGame = true;
-    this.previewHudEl.classList.remove('hidden');
+    this.titleDiorama.setActive(false);
+    this.camera.fov = 62;
+    this.camera.updateProjectionMatrix();
+    this.psycheHud.setVisible(true);
+    this.psycheHud.setCharacter('guy');
+    this.psycheHud.setComposure(0.92);
+  }
+
+  private returnToTitle(): void {
+    this.inGame = false;
+    this.psycheHud.setVisible(false);
+    this.titleDiorama.setActive(true);
+    this.camera.fov = 56;
+    this.camera.updateProjectionMatrix();
   }
 
   private bindControls(canvas: HTMLCanvasElement): void {
@@ -156,7 +168,9 @@ class GameBootstrapPhase1 {
     }
     if (best) {
       best.toggle();
-      this.promptEl.textContent = `${best.id} -> ${best.isOpen ? 'OPEN' : 'CLOSED'}`;
+      this.psycheHud.setActionHint(
+        `${best.id} -> ${best.isOpen ? 'OPEN' : 'CLOSED'} • WASD • [E] DOOR • [L] LOCKER`
+      );
     }
   }
 
@@ -165,7 +179,7 @@ class GameBootstrapPhase1 {
     const locker = this.env.lockers[this.slamIndex % this.env.lockers.length];
     this.slamIndex++;
     locker.slam();
-    this.promptEl.textContent = `LOCKER ANIM TRIGGERED: ${locker.id}`;
+    this.psycheHud.setObjective('Check the west hallway lockers', "that noise wasn't the wind");
   }
 
   private updateMovement(dt: number): void {
@@ -211,19 +225,13 @@ class GameBootstrapPhase1 {
       if (!this.menu.isModalOpen()) {
         this.updateMovement(dt);
       }
+      this.postFx.setFearStress(this.psycheHud.getStress(), elapsed);
     } else {
-      // Atmospheric security-cam drift down Hallway_Lobby behind Title screen
-      this.camera.position.set(
-        Math.sin(elapsed * 0.22) * 0.6,
-        1.7,
-        9.5 + Math.cos(elapsed * 0.14) * 2.2
-      );
-      this.camera.rotation.order = 'YXZ';
-      this.camera.rotation.y = Math.sin(elapsed * 0.16) * 0.15;
-      this.camera.rotation.x = -0.04;
+      this.titleDiorama.update(dt, elapsed, this.camera);
+      this.postFx.setFearStress(0.22, elapsed);
     }
 
-    this.renderer.render(this.scene, this.camera);
+    this.postFx.render(dt);
   };
 }
 

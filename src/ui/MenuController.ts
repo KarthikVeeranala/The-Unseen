@@ -1,3 +1,4 @@
+import gsap from 'gsap';
 import {
   ArrowLeft,
   Film,
@@ -10,8 +11,12 @@ import {
   X,
   createElement,
 } from 'lucide';
+import rough from 'roughjs';
+import { annotate } from 'rough-notation';
 import { SettingsStore } from '../systems/SettingsStore';
-import { PixelScalePreset } from '../types/game';
+import { QualityPreset } from '../types/game';
+
+type RoughAnnotationHandle = ReturnType<typeof annotate>;
 
 function iconSvg(iconNode: Parameters<typeof createElement>[0]): string {
   return createElement(iconNode).outerHTML;
@@ -21,13 +26,17 @@ export class MenuController {
   private root: HTMLElement;
   private titleEl!: HTMLDivElement;
   private modalEl!: HTMLDivElement;
+  private modalCardEl!: HTMLDivElement;
+  private modalBorderSvg!: SVGSVGElement;
   private modalTitleEl!: HTMLHeadingElement;
   private modalBodyEl!: HTMLDivElement;
   private modalFootEl!: HTMLDivElement;
   private creditsEl!: HTMLDivElement;
   private creditsTrackEl!: HTMLDivElement;
+  private creditsTween: gsap.core.Tween | null = null;
   private creditsFast = false;
   private creditsPaused = false;
+  private navAnnotations: RoughAnnotationHandle[] = [];
   private audioCtx: AudioContext | null = null;
   private activeView: 'none' | 'settings' | 'credits' = 'none';
 
@@ -41,7 +50,8 @@ export class MenuController {
     this.renderShell();
   }
 
-  private playUiClick(freq = 540): void {
+  /** Soft muted paper/wooden desk tap instead of harsh electronic beep. */
+  private playSoftTap(freq = 280): void {
     const gainLevel = this.settings.getEffectiveSfxGain();
     if (gainLevel <= 0) return;
     try {
@@ -53,17 +63,17 @@ export class MenuController {
       }
       const osc = this.audioCtx.createOscillator();
       const gain = this.audioCtx.createGain();
-      osc.type = 'triangle';
+      osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(freq * 0.45, this.audioCtx.currentTime + 0.055);
-      gain.gain.setValueAtTime(0.06 * gainLevel, this.audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + 0.06);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.55, this.audioCtx.currentTime + 0.045);
+      gain.gain.setValueAtTime(0.045 * gainLevel, this.audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + 0.05);
       osc.connect(gain);
       gain.connect(this.audioCtx.destination);
       osc.start();
-      osc.stop(this.audioCtx.currentTime + 0.065);
+      osc.stop(this.audioCtx.currentTime + 0.055);
     } catch {
-      // Ignore prior to first user gesture
+      // Ignore prior to user gesture
     }
   }
 
@@ -71,27 +81,27 @@ export class MenuController {
     this.root.innerHTML = `
       <div class="title-screen" id="title-screen">
         <div class="title-top-meta">
-          <span>CASE FILE // SECTOR 101–204</span>
-          <span>OUT OF BOUNDS BUILD</span>
+          <span>ATTENDANCE REGISTER // ROOMS 101–204</span>
+          <span>PSYCHOLOGICAL SURVIVAL HORROR</span>
         </div>
 
         <div class="title-center">
           <p class="title-kicker">FIRST CONTACT</p>
           <h1 class="title-heading">THE UNSEEN</h1>
-          <p class="title-sub">ABANDONMENT &amp; ATTACHMENT</p>
+          <p class="title-hand-whisper">"they crossed out row three... and locked the doors"</p>
           <p class="title-tagline">
-            Two strangers remain after everyone vanishes. Something inside the school feeds on how easily they pull apart.
+            Two strangers wake inside an abandoned school. One fears being left alone; the other refuses to let anyone close.
           </p>
 
           <nav class="title-nav">
             <button class="nav-item" id="btn-play" aria-label="Play Game">
-              ${iconSvg(Play)}<span>Play Game</span>
+              ${iconSvg(Play)}<span class="nav-label">Play Game</span>
             </button>
             <button class="nav-item" id="btn-settings" aria-label="Settings">
-              ${iconSvg(SlidersHorizontal)}<span>Settings</span>
+              ${iconSvg(SlidersHorizontal)}<span class="nav-label">Settings</span>
             </button>
             <button class="nav-item" id="btn-credits" aria-label="Credits">
-              ${iconSvg(Film)}<span>Credits</span>
+              ${iconSvg(Film)}<span class="nav-label">Credits</span>
             </button>
           </nav>
         </div>
@@ -103,9 +113,13 @@ export class MenuController {
       </div>
 
       <div class="modal-backdrop hidden" id="menu-modal">
-        <div class="modal-card settings-card unseen-panel">
+        <div class="dossier-card" id="dossier-card">
+          <svg class="dossier-rough-border" id="dossier-border-svg"></svg>
           <div class="modal-head">
-            <h2 id="modal-title">SETTINGS</h2>
+            <div style="display:flex; align-items:baseline;">
+              <h2 id="modal-title">SETTINGS</h2>
+              <span class="modal-head-note">"notes &amp; calibration"</span>
+            </div>
             <button class="action-btn" id="modal-close">${iconSvg(X)}<span>Close</span></button>
           </div>
           <div class="settings-grid" id="modal-body"></div>
@@ -114,7 +128,7 @@ export class MenuController {
       </div>
 
       <div class="credits-roll-screen hidden" id="credits-screen">
-        <div class="credits-viewport">
+        <div class="credits-viewport" id="credits-viewport">
           <div class="credits-track" id="credits-track">
             <div class="credits-lead-block">
               <h1>Developed by Karthik V</h1>
@@ -124,7 +138,7 @@ export class MenuController {
             <div class="credits-section">
               <h2>DIRECTION, SCRIPT &amp; ARCHITECTURE</h2>
               <div class="credits-line"><span>Game Design, Narrative &amp; Engineering</span><span>Karthik V</span></div>
-              <div class="credits-line"><span>3D WebGL Engine &amp; Build Stack</span><span>Three.js, TypeScript &amp; Vite</span></div>
+              <div class="credits-line"><span>3D WebGL Engine, PostFX &amp; Animation</span><span>Three.js, pmndrs/postprocessing &amp; GSAP</span></div>
             </div>
 
             <div class="credits-section">
@@ -152,10 +166,10 @@ export class MenuController {
             </div>
 
             <div class="credits-section">
-              <h2>VISUALS, ICONS &amp; TYPOGRAPHY</h2>
-              <div class="credits-line"><span>Typography</span><span>Special Elite &amp; IBM Plex Mono (OFL)</span></div>
-              <div class="credits-line"><span>Minimalist Interface Icons</span><span>Lucide Icons (MIT License)</span></div>
-              <div class="credits-line"><span>Document &amp; Talisman Textures</span><span>Google Gemini / Antigravity Media Suite</span></div>
+              <h2>VISUALS, INK &amp; TYPOGRAPHY</h2>
+              <div class="credits-line"><span>Typography</span><span>Special Elite, IBM Plex Mono &amp; Caveat (OFL)</span></div>
+              <div class="credits-line"><span>Hand-Drawn Ink &amp; Icons</span><span>rough-notation, Rough.js &amp; Lucide Icons (MIT)</span></div>
+              <div class="credits-line"><span>Attendance &amp; Talisman Art</span><span>Google Gemini / Antigravity Media Suite</span></div>
             </div>
 
             <div class="credits-lead-block" style="margin-top: 24px;">
@@ -164,7 +178,7 @@ export class MenuController {
             </div>
           </div>
         </div>
-        <span class="credits-hint">SPACE OR PAUSE TO HOLD • BACK TO RETURN</span>
+        <span class="credits-hint">PAUSE TO HOLD • 2X TO ADVANCE • BACK TO RETURN</span>
         <div class="credits-controls">
           <button class="action-btn" id="btn-credits-pause">${iconSvg(Pause)}<span>Pause</span></button>
           <button class="action-btn" id="btn-credits-speed"><span>2x Speed</span></button>
@@ -175,6 +189,8 @@ export class MenuController {
 
     this.titleEl = this.root.querySelector('#title-screen') as HTMLDivElement;
     this.modalEl = this.root.querySelector('#menu-modal') as HTMLDivElement;
+    this.modalCardEl = this.root.querySelector('#dossier-card') as HTMLDivElement;
+    this.modalBorderSvg = this.root.querySelector('#dossier-border-svg') as unknown as SVGSVGElement;
     this.modalTitleEl = this.root.querySelector('#modal-title') as HTMLHeadingElement;
     this.modalBodyEl = this.root.querySelector('#modal-body') as HTMLDivElement;
     this.modalFootEl = this.root.querySelector('#modal-foot') as HTMLDivElement;
@@ -189,58 +205,103 @@ export class MenuController {
     const btnCreditsSpeed = this.root.querySelector('#btn-credits-speed') as HTMLButtonElement;
     const btnCreditsPause = this.root.querySelector('#btn-credits-pause') as HTMLButtonElement;
 
-    for (const btn of [btnPlay, btnSettings, btnCredits, btnClose, btnCreditsBack, btnCreditsSpeed, btnCreditsPause]) {
-      btn.addEventListener('mouseenter', () => this.playUiClick(340));
+    // Animated hand-inked underline strokes via rough-notation on nav hover
+    for (const btn of [btnPlay, btnSettings, btnCredits]) {
+      const labelEl = btn.querySelector('.nav-label') as HTMLElement;
+      const ann = annotate(labelEl, {
+        type: 'underline',
+        color: '#a32934',
+        strokeWidth: 2,
+        iterations: 2,
+        animationDuration: 280,
+      });
+      this.navAnnotations.push(ann);
+      btn.addEventListener('mouseenter', () => {
+        this.playSoftTap(230);
+        ann.show();
+      });
+      btn.addEventListener('mouseleave', () => ann.hide());
+      btn.addEventListener('focus', () => ann.show());
+      btn.addEventListener('blur', () => ann.hide());
     }
 
+    // Subtle GSAP entrance for title hierarchy
+    gsap.from('.title-center > *', {
+      y: 14,
+      opacity: 0,
+      duration: 0.85,
+      stagger: 0.08,
+      ease: 'power2.out',
+      clearProps: 'transform,opacity',
+    });
+
     btnPlay.addEventListener('click', () => {
-      this.playUiClick(620);
+      this.playSoftTap(320);
       this.hideTitle();
       this.closeModal();
       this.onPlay();
     });
 
     btnSettings.addEventListener('click', () => {
-      this.playUiClick(520);
+      this.playSoftTap(280);
       this.openSettings();
     });
 
     btnCredits.addEventListener('click', () => {
-      this.playUiClick(520);
+      this.playSoftTap(280);
       this.openCredits();
     });
 
     btnClose.addEventListener('click', () => {
-      this.playUiClick(410);
+      this.playSoftTap(210);
       this.closeModal();
     });
 
     btnCreditsBack.addEventListener('click', () => {
-      this.playUiClick(410);
+      this.playSoftTap(210);
       this.closeModal();
     });
 
     btnCreditsSpeed.addEventListener('click', () => {
       this.creditsFast = !this.creditsFast;
-      this.creditsTrackEl.style.animationDuration = this.creditsFast ? '16s' : '36s';
+      this.creditsTween?.timeScale(this.creditsFast ? 2.2 : 1.0);
       btnCreditsSpeed.innerHTML = `<span>${this.creditsFast ? '1x Speed' : '2x Speed'}</span>`;
-      this.playUiClick(480);
+      this.playSoftTap(260);
     });
 
     btnCreditsPause.addEventListener('click', () => {
       this.creditsPaused = !this.creditsPaused;
-      this.creditsTrackEl.classList.toggle('paused', this.creditsPaused);
-      this.creditsTrackEl.style.animationPlayState = this.creditsPaused ? 'paused' : 'running';
+      if (this.creditsPaused) {
+        this.creditsTween?.pause();
+      } else {
+        this.creditsTween?.resume();
+      }
       btnCreditsPause.innerHTML = `${iconSvg(this.creditsPaused ? Play : Pause)}<span>${this.creditsPaused ? 'Resume' : 'Pause'}</span>`;
-      this.playUiClick(460);
+      this.playSoftTap(240);
     });
 
     this.modalEl.addEventListener('click', (e) => {
       if (e.target === this.modalEl) {
-        this.playUiClick(410);
+        this.playSoftTap(210);
         this.closeModal();
       }
     });
+  }
+
+  private drawDossierInkBorder(): void {
+    const rect = this.modalCardEl.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    this.modalBorderSvg.setAttribute('viewBox', `0 0 ${rect.width} ${rect.height}`);
+    this.modalBorderSvg.innerHTML = '';
+    const rc = rough.svg(this.modalBorderSvg);
+    this.modalBorderSvg.appendChild(
+      rc.rectangle(4, 4, rect.width - 8, rect.height - 8, {
+        stroke: 'rgba(218, 212, 200, 0.24)',
+        strokeWidth: 1.2,
+        roughness: 1.6,
+        bowing: 0.8,
+      })
+    );
   }
 
   public showTitle(): void {
@@ -250,6 +311,7 @@ export class MenuController {
 
   public hideTitle(): void {
     this.titleEl.classList.add('hidden');
+    for (const ann of this.navAnnotations) ann.hide();
   }
 
   public isTitleVisible(): boolean {
@@ -264,6 +326,8 @@ export class MenuController {
     this.activeView = 'none';
     this.modalEl.classList.add('hidden');
     this.creditsEl.classList.add('hidden');
+    this.creditsTween?.kill();
+    this.creditsTween = null;
     if (this.onPauseMenuClosed && !this.isTitleVisible()) {
       this.onPauseMenuClosed();
     }
@@ -272,17 +336,22 @@ export class MenuController {
   public openSettings(): void {
     this.activeView = 'settings';
     this.creditsEl.classList.add('hidden');
-    this.modalTitleEl.textContent = 'SYSTEM SETTINGS';
+    this.modalTitleEl.textContent = 'SETTINGS';
     this.modalEl.classList.remove('hidden');
     this.renderSettingsBody();
+    requestAnimationFrame(() => this.drawDossierInkBorder());
+    gsap.fromTo(
+      this.modalCardEl,
+      { y: 12, opacity: 0 },
+      { y: 0, opacity: 1, duration: 0.24, ease: 'power2.out' }
+    );
   }
 
   private renderSettingsBody(): void {
     const s = this.settings.get();
-    const scalePresets: Array<{ id: PixelScalePreset; label: string }> = [
-      { id: 'native', label: 'Native Crisp' },
-      { id: 'retro360', label: '360p Soft' },
-      { id: 'psx240', label: '240p Retro' },
+    const qualityPresets: Array<{ id: QualityPreset; label: string }> = [
+      { id: 'high', label: 'High (MSAA)' },
+      { id: 'balanced', label: 'Balanced' },
     ];
 
     const audioIcon = (muted: boolean) => iconSvg(muted ? VolumeX : Volume2);
@@ -299,7 +368,7 @@ export class MenuController {
       <div class="setting-row">
         <div class="setting-label">
           <strong>MUTE SFX</strong>
-          <small>Silences footsteps, doors, lockers &amp; UI clicks</small>
+          <small>Silences footsteps, doors, lockers &amp; subtle UI taps</small>
         </div>
         <button class="toggle-btn" id="tog-mute-sfx" data-muted="${s.muteSfx}">${audioIcon(s.muteSfx)}<span>${s.muteSfx ? 'Muted' : 'Active'}</span></button>
       </div>
@@ -314,10 +383,10 @@ export class MenuController {
 
       <div class="setting-row">
         <div class="setting-label">
-          <strong>SCANLINES OVERLAY</strong>
-          <small>Optional analog line filter (off by default)</small>
+          <strong>35MM FILM GRAIN</strong>
+          <small>Subtle atmospheric WebGL PostFX grain texture</small>
         </div>
-        <button class="toggle-btn" id="tog-scan" data-active="${s.crtScanlines}"><span>${s.crtScanlines ? 'On' : 'Off'}</span></button>
+        <button class="toggle-btn" id="tog-grain" data-active="${s.filmGrain}"><span>${s.filmGrain ? 'Subtle' : 'Off'}</span></button>
       </div>
 
       <div class="setting-row">
@@ -366,14 +435,14 @@ export class MenuController {
 
       <div class="setting-row full-span">
         <div class="setting-label">
-          <strong>RENDER RESOLUTION</strong>
-          <small>Sharp native rendering by default, with optional soft/retro downscale</small>
+          <strong>GRAPHICS QUALITY</strong>
+          <small>WebGL PostFX multisampling &amp; pixel density</small>
         </div>
         <div class="seg-group">
-          ${scalePresets
+          ${qualityPresets
             .map(
               (p) =>
-                `<button class="seg-btn" data-scale="${p.id}" data-active="${s.pixelScale === p.id}">${p.label}</button>`
+                `<button class="seg-btn" data-qual="${p.id}" data-active="${s.quality === p.id}">${p.label}</button>`
             )
             .join('')}
         </div>
@@ -382,7 +451,7 @@ export class MenuController {
       <div class="setting-row full-span">
         <div class="setting-label">
           <strong>DIALOGUE SUBTITLES</strong>
-          <small>Display color-coded subtitles during spoken dialogue</small>
+          <small>Display quoted subtitles during spoken dialogue</small>
         </div>
         <button class="toggle-btn" id="tog-subs" data-active="${s.subtitles}"><span>${s.subtitles ? 'Enabled' : 'Off'}</span></button>
       </div>
@@ -396,11 +465,11 @@ export class MenuController {
       </div>
     `;
 
-    const bindToggle = (id: string, key: 'muteAll' | 'muteSfx' | 'muteVoice' | 'crtScanlines' | 'subtitles') => {
+    const bindToggle = (id: string, key: 'muteAll' | 'muteSfx' | 'muteVoice' | 'filmGrain' | 'subtitles') => {
       this.modalBodyEl.querySelector(`#${id}`)?.addEventListener('click', () => {
         const cur = this.settings.get();
         this.settings.update({ [key]: !cur[key] });
-        this.playUiClick(500);
+        this.playSoftTap(260);
         this.renderSettingsBody();
       });
     };
@@ -408,7 +477,7 @@ export class MenuController {
     bindToggle('tog-mute-all', 'muteAll');
     bindToggle('tog-mute-sfx', 'muteSfx');
     bindToggle('tog-mute-voice', 'muteVoice');
-    bindToggle('tog-scan', 'crtScanlines');
+    bindToggle('tog-grain', 'filmGrain');
     bindToggle('tog-subs', 'subtitles');
 
     const bindRange = (
@@ -453,27 +522,27 @@ export class MenuController {
 
     this.modalBodyEl.querySelectorAll('.seg-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const scale = btn.getAttribute('data-scale') as PixelScalePreset;
-        this.settings.update({ pixelScale: scale });
-        this.playUiClick(560);
+        const quality = btn.getAttribute('data-qual') as QualityPreset;
+        this.settings.update({ quality });
+        this.playSoftTap(300);
         this.renderSettingsBody();
       });
     });
 
     this.modalFootEl.querySelector('#btn-reset-settings')?.addEventListener('click', () => {
       this.settings.reset();
-      this.playUiClick(460);
+      this.playSoftTap(240);
       this.renderSettingsBody();
     });
 
     this.modalFootEl.querySelector('#btn-back-title')?.addEventListener('click', () => {
-      this.playUiClick(420);
+      this.playSoftTap(220);
       this.closeModal();
       this.showTitle();
     });
 
     this.modalFootEl.querySelector('#btn-apply-close')?.addEventListener('click', () => {
-      this.playUiClick(540);
+      this.playSoftTap(280);
       this.closeModal();
     });
   }
@@ -483,11 +552,22 @@ export class MenuController {
     this.modalEl.classList.add('hidden');
     this.creditsPaused = false;
     this.creditsFast = false;
-    this.creditsTrackEl.classList.remove('paused');
-    this.creditsTrackEl.style.animation = 'none';
-    void this.creditsTrackEl.offsetWidth;
-    this.creditsTrackEl.style.animation = 'creditsRoll 36s linear infinite';
-    this.creditsTrackEl.style.animationPlayState = 'running';
+    const pauseBtn = this.root.querySelector('#btn-credits-pause') as HTMLButtonElement | null;
+    const speedBtn = this.root.querySelector('#btn-credits-speed') as HTMLButtonElement | null;
+    if (pauseBtn) pauseBtn.innerHTML = `${iconSvg(Pause)}<span>Pause</span>`;
+    if (speedBtn) speedBtn.innerHTML = `<span>2x Speed</span>`;
+
     this.creditsEl.classList.remove('hidden');
+
+    const viewportEl = this.root.querySelector('#credits-viewport') as HTMLDivElement;
+    const startY = viewportEl.clientHeight || window.innerHeight * 0.9;
+    const trackH = this.creditsTrackEl.scrollHeight || 1400;
+
+    this.creditsTween?.kill();
+    this.creditsTween = gsap.fromTo(
+      this.creditsTrackEl,
+      { y: startY },
+      { y: -trackH - 80, duration: 36, ease: 'none', repeat: -1 }
+    );
   }
 }
