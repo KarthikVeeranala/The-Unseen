@@ -7,7 +7,8 @@
 [![Three.js](https://img.shields.io/badge/Engine-Three.js-000000?style=for-the-badge&logo=threedotjs&logoColor=white)](https://threejs.org/)
 [![TypeScript](https://img.shields.io/badge/Language-TypeScript-1a1a1d?style=for-the-badge&logo=typescript&logoColor=c73a46)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Build-Vite-111114?style=for-the-badge&logo=vite&logoColor=d4a56e)](https://vitejs.dev/)
-[![Hackathon](https://img.shields.io/badge/OUT_OF_BOUNDS-PATH_A:_DOMINO_PROTOCOL-7a1219?style=for-the-badge)](#extra-mechanism-added--path-a-the-domino-protocol)
+[![SpecialMech](https://img.shields.io/badge/SPECIAL_MECHANISM-PATH_A:_DOMINO_PROTOCOL-7a1219?style=for-the-badge)](#extra-mechanism-added--path-a-the-domino-protocol)
+[![Hackathon](https://img.shields.io/badge/PLAY_NOW-7a1219?style=for-the-badge)](https://karthikveeranala.github.io/The-Unseen/)
 
 </div>
 
