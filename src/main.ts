@@ -55,7 +55,11 @@ class GameBootstrapPhase1 {
       this.settings,
       () => this.enterCorridor(),
       () => {
-        // Return pointer focus hint if user closed Pause Settings
+        this.inGame = false;
+        this.previewHudEl.classList.add('hidden');
+      },
+      () => {
+        // Closed pause Settings cleanly
       }
     );
 

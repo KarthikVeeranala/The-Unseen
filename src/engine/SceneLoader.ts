@@ -66,7 +66,7 @@ export class SceneLoader {
         collision.addWallMesh(obj);
       }
       const isStaticGroup =
-        name.startsWith('Wall_') ||
+        (name.startsWith('Wall_') && !name.includes('Wall_Doorway')) ||
         name.startsWith('Lower_Bypass') ||
         name.startsWith('Upper_Bypass') ||
         obstacleKeywords.some((k) => name.startsWith(k));
@@ -132,6 +132,57 @@ export class SceneLoader {
       if (!(obj as THREE.Mesh).isMesh) return;
       const n = obj.name || '';
       const parentName = obj.parent?.name || '';
+
+      // Split Wall_Doorway_* along its 4m span into left & right solid jambs, leaving the center 1.14m opening clear!
+      if (n.includes('Wall_Doorway')) {
+        const box = new THREE.Box3().setFromObject(obj);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        if (box.isEmpty()) return;
+        const halfGap = 0.56;
+        if (size.x > size.z) {
+          const midX = (box.min.x + box.max.x) * 0.5;
+          collision.addCollider({
+            id: `jambL_${n}`,
+            minX: box.min.x,
+            maxX: midX - halfGap,
+            minZ: box.min.z,
+            maxZ: box.max.z,
+            active: true,
+          });
+          collision.addCollider({
+            id: `jambR_${n}`,
+            minX: midX + halfGap,
+            maxX: box.max.x,
+            minZ: box.min.z,
+            maxZ: box.max.z,
+            active: true,
+          });
+        } else {
+          const midZ = (box.min.z + box.max.z) * 0.5;
+          collision.addCollider({
+            id: `jambL_${n}`,
+            minX: box.min.x,
+            maxX: box.max.x,
+            minZ: box.min.z,
+            maxZ: midZ - halfGap,
+            active: true,
+          });
+          collision.addCollider({
+            id: `jambR_${n}`,
+            minX: box.min.x,
+            maxX: box.max.x,
+            minZ: midZ + halfGap,
+            maxZ: box.max.z,
+            active: true,
+          });
+        }
+        return;
+      }
+
+      // Skip individual door leaf meshes (handled dynamically by bindDoors)
+      if (n.includes('Door_Animated')) return;
+
       if (
         n.includes('Wall') ||
         parentName.includes('Wall') ||
@@ -249,34 +300,51 @@ export class SceneLoader {
     collision: CollisionWorld
   ): DoorController[] {
     const doors: DoorController[] = [];
-    const doorPrefixes = ['Door_North', 'Door_South'];
+    const seenTargets = new Set<string>();
+    const doorPrefixes = ['Door_North', 'Door_South', 'Door_Animated_001'];
 
     root.traverse((obj) => {
-      if (!doorPrefixes.some((p) => obj.name.startsWith(p)) || obj.name.includes('Collision')) return;
-      const worldPos = new THREE.Vector3();
-      obj.getWorldPosition(worldPos);
+      const isRoomDoor = obj.name.startsWith('Door_North') || obj.name.startsWith('Door_South');
+      const isBypassDoor =
+        obj.name === 'Door_Animated_001' ||
+        obj.name === 'Door_Animated_0012' ||
+        obj.name === 'Door_Animated_0013';
+      if ((!isRoomDoor && !isBypassDoor) || obj.name.includes('Collision')) return;
 
-      const childPivot = obj.children[0] ?? obj;
+      const childPivot = isRoomDoor ? (obj.children[0] ?? obj) : obj;
+      if (seenTargets.has(childPivot.name)) return;
+      seenTargets.add(childPivot.name);
+
+      const box = new THREE.Box3().setFromObject(childPivot);
+      const worldPos = new THREE.Vector3();
+      box.getCenter(worldPos);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+
       const colId = `door_${obj.name}`;
       collision.addCollider({
         id: colId,
-        minX: worldPos.x - 0.18,
-        maxX: worldPos.x + 0.18,
-        minZ: worldPos.z - 0.6,
-        maxZ: worldPos.z + 0.6,
+        minX: worldPos.x - Math.max(0.18, size.x * 0.5),
+        maxX: worldPos.x + Math.max(0.18, size.x * 0.5),
+        minZ: worldPos.z - Math.max(0.18, size.z * 0.5),
+        maxZ: worldPos.z + Math.max(0.18, size.z * 0.5),
         active: true,
       });
 
-      const clip = animations.find((a) =>
+      const fullClip = animations.find((a) =>
         a.tracks.some((t) => t.name.startsWith(`${childPivot.name}.`))
       );
-      const action = clip ? mixer.clipAction(clip) : null;
+      // School_Layout door clips animate 0->1s OPEN then 1->2s CLOSE; trim cleanly at frame 30 (1.0s)
+      const openClip = fullClip
+        ? THREE.AnimationUtils.subclip(fullClip, `${childPivot.name}_open`, 0, 30, 30)
+        : null;
+      const action = openClip ? mixer.clipAction(openClip) : null;
       if (action) {
         action.setLoop(THREE.LoopOnce, 1);
         action.clampWhenFinished = true;
       }
 
-      const baseRotY = obj.rotation.y;
+      const baseRotY = childPivot.rotation.y;
       const ctrl: DoorController = {
         id: obj.name,
         position: { x: worldPos.x, y: worldPos.y, z: worldPos.z },
@@ -288,11 +356,18 @@ export class SceneLoader {
           collision.setColliderActive(colId, !ctrl.isOpen);
           if (action) {
             action.paused = false;
-            action.timeScale = ctrl.isOpen ? 1 : -1;
-            if (ctrl.isOpen) action.reset().play();
-            else action.play();
+            action.enabled = true;
+            if (ctrl.isOpen) {
+              action.timeScale = 1.4;
+              action.time = 0;
+              action.play();
+            } else {
+              action.timeScale = -1.4;
+              if (action.time <= 0) action.time = openClip!.duration;
+              action.play();
+            }
           } else {
-            obj.rotation.y = baseRotY + (ctrl.isOpen ? Math.PI * 0.45 : 0);
+            childPivot.rotation.y = baseRotY + (ctrl.isOpen ? Math.PI * 0.45 : 0);
           }
           return true;
         },
@@ -300,6 +375,7 @@ export class SceneLoader {
       doors.push(ctrl);
     });
 
+    void doorPrefixes;
     return doors;
   }
 }
