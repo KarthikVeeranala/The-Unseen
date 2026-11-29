@@ -1468,3 +1468,21 @@ body,
   font-size: 20px;
   color: #d4a56e;
 }
+
+.slot-item {
+  position: relative;
+}
+
+.slot-count {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  color: #e6dfd2;
+  background: rgba(6, 7, 10, 0.85);
+  padding: 1px 3px;
+  border-radius: 2px;
+}

@@ -493,13 +493,13 @@ export class AudioManager {
   }
 
   /** Three slow muffled footsteps creeping behind the listener's shoulders, stopping dead. */
-  public async playPhantomStepsBehind(): Promise<void> {
+  public async playPhantomStepsBehind(boost = 1.0): Promise<void> {
     await this.ensureUnlocked();
     if (!this.ctx || !this.sfxGain) return;
     const steps = [
-      { url: FOOTSTEP_LEFT[0], delayMs: 0, pan: -0.55, vol: 0.24 },
-      { url: FOOTSTEP_RIGHT[1], delayMs: 560, pan: 0.45, vol: 0.34 },
-      { url: FOOTSTEP_LEFT[2], delayMs: 1120, pan: -0.22, vol: 0.46 },
+      { url: FOOTSTEP_LEFT[0], delayMs: 0, pan: -0.55, vol: 0.28 * boost },
+      { url: FOOTSTEP_RIGHT[1], delayMs: 560, pan: 0.45, vol: 0.40 * boost },
+      { url: FOOTSTEP_LEFT[2], delayMs: 1120, pan: -0.22, vol: 0.54 * boost },
     ];
     for (const s of steps) {
       window.setTimeout(async () => {
@@ -646,6 +646,11 @@ export class AudioManager {
             st.start();
             this.activeVoiceStaticSrc = st;
           });
+        } else if (speaker === 'ECHO') {
+          const echoGain = this.ctx.createGain();
+          echoGain.gain.value = 1.55;
+          src.connect(echoGain);
+          echoGain.connect(this.voiceGain);
         } else {
           src.connect(this.voiceGain);
         }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CharacterController } from '../engine/CharacterController';
 import { CollisionWorld } from '../engine/Collision';
 import { CurseActor } from '../engine/SceneLoader';
+import { DifficultyMode } from '../types/game';
 import { AudioManager } from './AudioManager';
 import { BarkManager } from './BarkManager';
 
@@ -90,7 +91,8 @@ export class CurseAI {
     collision: CollisionWorld,
     audio: AudioManager,
     onPlayerHurt: (newComposure: number) => void,
-    onTriggerJolt: (amt: number) => void
+    onTriggerJolt: (amt: number) => void,
+    difficulty: DifficultyMode = 'cold_sweat'
   ): void {
     if (!actor || this.state === 'DORMANT') return;
     actor.mixer.update(dt);
@@ -133,9 +135,12 @@ export class CurseAI {
     const dz = target.z - this.position.z;
     const dist = Math.hypot(dx, dz);
 
+    const speedMult = difficulty === 'faint_pulse' ? 0.8 : difficulty === 'row_three' ? 1.25 : 1.0;
+    const drainMult = difficulty === 'faint_pulse' ? 0.75 : difficulty === 'row_three' ? 1.3 : 1.0;
+
     // Move toward player with obstacle-aware sliding
     if (dist > 1.25) {
-      const speed = this.state === 'HUNTING' ? 2.72 : 1.78;
+      const speed = (this.state === 'HUNTING' ? 2.72 : 1.78) * speedMult;
       const step = Math.min(dist, speed * dt);
       const nx = this.position.x + (dx / dist) * step;
       const nz = this.position.z + (dz / dist) * step;
@@ -151,7 +156,7 @@ export class CurseAI {
 
     // Proximity dread & non-repeating reactive barks
     if (dist < 7.2) {
-      active.composure = Math.max(0.08, active.composure - 0.032 * dt);
+      active.composure = Math.max(0.08, active.composure - 0.032 * drainMult * dt);
       if (this.barkCooldown <= 0 && dist < 5.8) {
         this.barkCooldown = 9.5;
         if (!this.barks) this.barks = new BarkManager(audio);

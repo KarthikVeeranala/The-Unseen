@@ -19,6 +19,8 @@ export type StoryPhase =
 
 export type QualityPreset = 'high' | 'balanced';
 
+export type DifficultyMode = 'faint_pulse' | 'cold_sweat' | 'row_three';
+
 export interface GameSettings {
   muteAll: boolean;
   muteSfx: boolean;
@@ -28,6 +30,7 @@ export interface GameSettings {
   voiceVolume: number; // 0..1
   sensitivity: number; // 0.4..2.0
   quality: QualityPreset;
+  difficulty: DifficultyMode;
   filmGrain: boolean;
   subtitles: boolean;
 }

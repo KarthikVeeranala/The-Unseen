@@ -81,13 +81,16 @@ export class PsycheHud {
           <div class="loadout-partner" id="hud-switch-badge">[TAB] GIRL STANDBY</div>
           <div class="loadout-slots">
             <div class="slot-item" id="slot-radio" title="Portable Radio">
-              <img src="/assets/ui/icon_radio.png" alt="Radio" /><span>RADIO</span>
+              <img src="/assets/ui/icon_radio.png" alt="Radio" /><span>RADIO</span><em class="slot-count" id="count-radio">0</em>
             </div>
             <div class="slot-item" id="slot-fork" title="Resonance Fork">
-              <img src="/assets/ui/icon_fork.png" alt="Fork" /><span>FORK</span>
+              <img src="/assets/ui/icon_fork.png" alt="Fork" /><span>FORK</span><em class="slot-count" id="count-fork">0</em>
             </div>
             <div class="slot-item" id="slot-seal" title="Binding Paper">
-              <img src="/assets/ui/icon_binding_paper.png" alt="Seal" /><span>SEAL</span>
+              <img src="/assets/ui/icon_binding_paper.png" alt="Paper" /><span>PAPER</span><em class="slot-count" id="count-paper">0</em>
+            </div>
+            <div class="slot-item" id="slot-crimson-seals" title="Crimson Ritual Seals">
+              <img src="/assets/ui/icon_crimson_seal.jpg" alt="Seals" /><span>SEALS</span><em class="slot-count" id="count-seals">0/3</em>
             </div>
           </div>
         </div>
@@ -332,6 +335,19 @@ export class PsycheHud {
     r?.classList.toggle('acquired', inv.radio);
     f?.classList.toggle('acquired', inv.fork);
     s?.classList.toggle('acquired', inv.bindingPaper);
+    const cr = this.container.querySelector('#count-radio');
+    const cf = this.container.querySelector('#count-fork');
+    const cp = this.container.querySelector('#count-paper');
+    if (cr) cr.textContent = inv.radio ? '1' : '0';
+    if (cf) cf.textContent = inv.fork ? '1' : '0';
+    if (cp) cp.textContent = inv.bindingPaper ? '1' : '0';
+  }
+
+  public setSealProgress(broken: number, total = 3): void {
+    const slot = this.container.querySelector('#slot-crimson-seals');
+    const cnt = this.container.querySelector('#count-seals');
+    slot?.classList.toggle('acquired', broken > 0);
+    if (cnt) cnt.textContent = `${broken}/${total}`;
   }
 
   public setSwitchStatus(active: CharacterId, cooldownSec: number, unlocked = true): void {

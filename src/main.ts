@@ -94,7 +94,8 @@ class GameMain {
       },
       () => this.camera,
       (amt) => this.postFx.triggerJolt(amt),
-      () => this.returnToTitle()
+      () => this.returnToTitle(),
+      () => this.settings.get().difficulty
     );
 
     this.menu = new MenuController(

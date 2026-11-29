@@ -14,7 +14,7 @@ import {
 import rough from 'roughjs';
 import { annotate } from 'rough-notation';
 import { SettingsStore } from '../systems/SettingsStore';
-import { QualityPreset } from '../types/game';
+import { DifficultyMode, QualityPreset } from '../types/game';
 
 type RoughAnnotationHandle = ReturnType<typeof annotate>;
 
@@ -44,7 +44,7 @@ export class MenuController {
   private creditsPaused = false;
   private navAnnotations: RoughAnnotationHandle[] = [];
   private audioCtx: AudioContext | null = null;
-  private activeView: 'none' | 'settings' | 'credits' = 'none';
+  private activeView: 'none' | 'settings' | 'credits' | 'difficulty' = 'none';
   private confirmingTitleExit = false;
 
   public constructor(
@@ -284,9 +284,7 @@ export class MenuController {
 
     btnPlay.addEventListener('click', () => {
       this.playSoftTap(320);
-      this.hideTitle();
-      this.closeModal();
-      this.onPlay();
+      this.openDifficultySelect();
     });
 
     btnSettings.addEventListener('click', () => {
@@ -407,6 +405,76 @@ export class MenuController {
     if (this.onPauseMenuClosed && !this.isTitleVisible()) {
       this.onPauseMenuClosed();
     }
+  }
+
+  public openDifficultySelect(): void {
+    this.activeView = 'difficulty';
+    this.onPaperSfx?.();
+    this.creditsEl.classList.add('hidden');
+    this.modalTitleEl.textContent = 'SELECT TENSION';
+    this.modalEl.classList.remove('hidden');
+
+    const tiers: Array<{ id: DifficultyMode; name: string; tag: string; desc: string }> = [
+      {
+        id: 'faint_pulse',
+        name: 'FAINT PULSE',
+        tag: 'Story / Forgiving',
+        desc: 'Slower Composure drain, gentler stalker pace, and longer stun windows.',
+      },
+      {
+        id: 'cold_sweat',
+        name: 'COLD SWEAT',
+        tag: 'Intended Experience',
+        desc: 'Balanced psychological tension, stalker aggression, and Domino Protocol stakes.',
+      },
+      {
+        id: 'row_three',
+        name: 'ROW THREE',
+        tag: 'Nightmare',
+        desc: 'Relentless stalker pursuit, harsh Composure loss, and severe Domino sanity cost.',
+      },
+    ];
+
+    this.modalBodyEl.innerHTML = tiers
+      .map(
+        (t) => `
+      <button class="setting-row full-span difficulty-card" data-diff="${t.id}" style="text-align:left; cursor:pointer;">
+        <div class="setting-label">
+          <strong>${t.name} <span style="color:#b8303b; font-weight:400; margin-left:8px;">// ${t.tag}</span></strong>
+          <small>${t.desc}</small>
+        </div>
+        <span class="action-btn" style="pointer-events:none;">Enter Wing B</span>
+      </button>`
+      )
+      .join('');
+
+    this.modalFootEl.innerHTML = `
+      <span style="font-size:12px; color:#9d9589;">Choose how Wing B hunts you</span>
+      <button class="action-btn" id="btn-diff-back"><span>Back</span></button>
+    `;
+
+    this.modalBodyEl.querySelectorAll('.difficulty-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const diff = btn.getAttribute('data-diff') as DifficultyMode;
+        this.settings.update({ difficulty: diff });
+        this.playSoftTap(320);
+        this.closeModal();
+        this.hideTitle();
+        this.onPlay();
+      });
+    });
+
+    this.modalFootEl.querySelector('#btn-diff-back')?.addEventListener('click', () => {
+      this.playSoftTap(220);
+      this.closeModal();
+    });
+
+    requestAnimationFrame(() => this.drawDossierInkBorder());
+    gsap.fromTo(
+      this.modalCardEl,
+      { y: 12, opacity: 0 },
+      { y: 0, opacity: 1, duration: 0.24, ease: 'power2.out' }
+    );
   }
 
   public openSettings(): void {

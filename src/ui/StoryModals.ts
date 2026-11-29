@@ -189,9 +189,9 @@ export class StoryModals {
         controls: 'LEFT-CLICK while equipped to toggle power or open the Analog Tuner (87.3 MHz).',
       },
       fork: {
-        title: 'RESONANCE FORK',
+        title: 'RESONANCE FORK — USE WISELY',
         icon: '/assets/ui/icon_fork.png',
-        desc: 'Harmonic steel fork that triggers The Domino Protocol: overloads nearby lights & door latches, fractures perception for 6.5s, and stuns THE UNMARKED at close range (or alerts it from afar).',
+        desc: 'WARNING (THE DOMINO PROTOCOL): Every strike triggers 3 linked consequences: (1) blows nearby lights & unlocks electronic latches, (2) drains Composure while granting 6.5s Trans-Perspective Sight, and (3) STUNS THE UNMARKED within 6.5m—or ALERTS it to hunt you from afar. Plan your escape before striking!',
         controls: 'LEFT-CLICK to strike • [R] to switch Band 1 / Band 2 (once unlocked).',
       },
       bindingPaper: {

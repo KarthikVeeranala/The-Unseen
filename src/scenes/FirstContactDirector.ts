@@ -9,7 +9,7 @@ import { CurseAI } from '../systems/CurseAI';
 import { DominoProtocol } from '../systems/DominoProtocol';
 import { RadioSystem } from '../systems/RadioSystem';
 import { ResonanceFork } from '../systems/ResonanceFork';
-import { StoryPhase } from '../types/game';
+import { DifficultyMode, StoryPhase } from '../types/game';
 import { PsycheHud } from '../ui/PsycheHud';
 import { StoryModals } from '../ui/StoryModals';
 
@@ -33,6 +33,9 @@ export class FirstContactDirector {
   private curseFlybyActive = false;
   private forkPickedUp = false;
   private key203PickedUp = false;
+  private lockerPaperRevealed = false;
+  private bindingPaperPickedUp = false;
+  private bindingPaperProp: THREE.Mesh | null = null;
   private sealsBrokenCount = 0;
   private interactLocked = false;
   private paused = false;
@@ -168,7 +171,8 @@ export class FirstContactDirector {
     private setCameraAim: (yaw: number, pitch: number) => void,
     private getCamera: () => THREE.PerspectiveCamera,
     private onTriggerJolt?: (amount: number) => void,
-    private onReturnToTitle?: () => void
+    private onReturnToTitle?: () => void,
+    private getDifficulty: () => DifficultyMode = () => 'cold_sweat'
   ) {
     this.fadeEl = document.createElement('div');
     this.fadeEl.className = 'scene-fade-overlay hidden';
@@ -209,7 +213,10 @@ export class FirstContactDirector {
     this.curseFlybyActive = false;
     this.forkPickedUp = false;
     this.key203PickedUp = false;
+    this.lockerPaperRevealed = false;
+    this.bindingPaperPickedUp = false;
     this.sealsBrokenCount = 0;
+    this.hud.setSealProgress(0, 3);
     this.interactLocked = true;
     this.characters.inputLocked = true;
     this.characters.cameraOverride = null;
@@ -473,6 +480,36 @@ export class FirstContactDirector {
       }
     }
 
+    // Hallway Locker Binding Paper search & pickup (after Fork pickup)
+    if (this.forkPickedUp && !this.bindingPaperPickedUp) {
+      if (!this.lockerPaperRevealed && env.lockers[1]) {
+        const lp = env.lockers[1].position;
+        if (isAimedAt(lp, 1.9, 0.86)) {
+          this.lockerPaperRevealed = true;
+          this.characters.playOneShot(active, 'Interact', 0.7);
+          env.lockers[1].slam();
+          this.audio.playLockerSlam();
+          if (this.bindingPaperProp) this.bindingPaperProp.visible = true;
+          return true;
+        }
+      } else if (this.lockerPaperRevealed && this.bindingPaperProp?.visible) {
+        if (isAimedAt(this.bindingPaperProp.position, 1.85, 0.86)) {
+          this.bindingPaperPickedUp = true;
+          this.bindingPaperProp.visible = false;
+          this.characters.playOneShot(active, 'Interact', 0.75);
+          this.audio.playPaperSfx();
+          const actors = this.characters.actors;
+          if (actors) {
+            actors.guy.inventory.bindingPaper = true;
+            actors.girl.inventory.bindingPaper = true;
+            this.hud.setInventory(actors.guy.inventory);
+          }
+          void this.modals.openItemBriefOnce('bindingPaper');
+          return true;
+        }
+      }
+    }
+
     // Stage 1: Pick up School_key_203.glb in Principal_Office
     if (this.phase === 'STAGE1_ECHO_HUNT' && !this.key203PickedUp && env.schoolKey203?.visible) {
       if (isAimedAt(env.schoolKey203.position, 1.8, 0.91)) {
@@ -712,7 +749,8 @@ export class FirstContactDirector {
       this.collision,
       this.audio,
       (newComposure) => this.hud.setComposure(newComposure),
-      (amt) => this.onTriggerJolt?.(amt)
+      (amt) => this.onTriggerJolt?.(amt),
+      this.getDifficulty()
     );
     this.updateStageProgression(active, env, elapsed);
     this.updateWaypoint(active, env);
@@ -883,6 +921,28 @@ export class FirstContactDirector {
     if (this.phase === 'COOP_RECORDS_CLUE' && env.attendanceRegister) {
       if (isLookingNear(env.attendanceRegister.position, 1.8, 0.91)) {
         this.hud.setInteractPrompt('E', 'Inspect Attendance Register');
+        return;
+      }
+    }
+
+    if (this.forkPickedUp && !this.bindingPaperPickedUp) {
+      if (!this.lockerPaperRevealed && env.lockers[1] && isLookingNear(env.lockers[1].position, 1.9, 0.86)) {
+        this.hud.setInteractPrompt('E', 'Search Hallway Locker');
+        return;
+      }
+      if (this.lockerPaperRevealed && this.bindingPaperProp?.visible && isLookingNear(this.bindingPaperProp.position, 1.85, 0.86)) {
+        this.hud.setInteractPrompt('E', 'Pick up Binding Paper');
+        return;
+      }
+    }
+
+    if (this.forkPickedUp && !this.bindingPaperPickedUp) {
+      if (!this.lockerPaperRevealed && env.lockers[1] && isLookingNear(env.lockers[1].position, 1.9, 0.86)) {
+        this.hud.setInteractPrompt('E', 'Search Hallway Locker');
+        return;
+      }
+      if (this.lockerPaperRevealed && this.bindingPaperProp?.visible && isLookingNear(this.bindingPaperProp.position, 1.85, 0.86)) {
+        this.hud.setInteractPrompt('E', 'Pick up Binding Paper');
         return;
       }
     }
@@ -1319,28 +1379,22 @@ export class FirstContactDirector {
     await this.waitMs(850);
     if (token !== this.runToken) return;
 
-    // Phantom footsteps creep up behind the player's shoulders before cutting dead
-    void this.audio.playPhantomStepsBehind();
+    // TOTAL BLACKOUT SCARE: cut all room lights to 0 & silence ambient cues, leaving ONLY loud phantom footsteps!
+    this.domino.blackoutLocked = true;
+    this.ambientScareTimer = 24;
+    for (const pt of env.roomLights) {
+      pt.intensity = 0;
+    }
+
+    // Loud phantom footsteps creep up behind the player's shoulders in total darkness
+    await this.audio.playPhantomStepsBehind(1.75);
     await this.waitMs(1750);
     if (token !== this.runToken) return;
 
-    // BLACKOUT SCARE: lights blow out + violent jolt + staggered hallway locker slams + Girl blackout warning!
-    this.audio.playSfx('/assets/audio/oga_horror_horror_sfx/horror_effect2.wav', 0.65, 0.9);
+    this.audio.playSfx('/assets/audio/oga_horror_horror_sfx/horror_effect2.wav', 0.55, 0.9);
     this.onTriggerJolt?.(0.92);
-    for (const pt of env.roomLights) {
-      pt.intensity = 0.04;
-    }
     active.composure = Math.max(0.22, active.composure - 0.16);
     this.hud.setComposure(active.composure);
-
-    env.lockers.forEach((l, i) => {
-      window.setTimeout(() => {
-        if (token !== this.runToken) return;
-        l.slam();
-        this.audio.playLockerSlam();
-        this.onTriggerJolt?.(0.45);
-      }, i * 290);
-    });
 
     await this.waitMs(950);
     if (token !== this.runToken) return;
@@ -1348,10 +1402,10 @@ export class FirstContactDirector {
     this.phase = 'STAGE1_ECHO_HUNT';
     this.saveCheckpoint();
     this.hud.setObjective(
-      'Follow the ash-pale Echoes as GUY (Storage -> Lobby -> Principal Office)',
-      'it heard the fork ring • [F] Domino Pulse'
+      'Search Hallway Lockers for Binding Paper, then follow 3 Echoes as GUY',
+      'keep the blackout steady — listen for the echoes'
     );
-    this.hud.setActionHint('[F] DOMINO FORK PULSE • [L] LIGHT • [TAB] SWITCH');
+    this.hud.setActionHint('[C] HAND WHEEL • [LMB] USE EQUIPPED ITEM • [E] LOCKER / PICKUP');
     await this.audio.playVoice(
       '/assets/audio/voices/bark_girl_blackout.wav',
       'GIRL',
@@ -1399,6 +1453,7 @@ export class FirstContactDirector {
       hud: this.hud,
       onJolt: (amt) => this.onTriggerJolt?.(amt),
       protectedDoorIds: protectedDoors,
+      difficulty: this.getDifficulty(),
     });
 
     // Stage 2: Check if GIRL (or Trans-Sight) struck Band 2 near a Crimson Seal in Room_102
@@ -1408,6 +1463,7 @@ export class FirstContactDirector {
           seal.triggered = true;
           seal.mesh.visible = false;
           this.sealsBrokenCount++;
+          this.hud.setSealProgress(this.sealsBrokenCount, 3);
           this.onTriggerJolt?.(0.7);
           if (this.sealsBrokenCount >= 3) {
             void this.beginCurseBossEncounter(env);
@@ -1499,24 +1555,49 @@ export class FirstContactDirector {
       this.stage1Echoes.push({ pos, triggered: false, mesh: g });
     }
 
+    const texLoader = new THREE.TextureLoader();
+    const sealTex = texLoader.load('/assets/textures/crimson_seal.jpg');
+    sealTex.colorSpace = THREE.SRGBColorSpace;
     const sealCoords = [
-      new THREE.Vector3(6.4, 0.02, -1.8),
-      new THREE.Vector3(9.4, 0.02, 0.2),
-      new THREE.Vector3(7.2, 0.02, 2.2),
+      new THREE.Vector3(6.4, 0.025, -1.8),
+      new THREE.Vector3(9.4, 0.025, 0.2),
+      new THREE.Vector3(7.2, 0.025, 2.2),
     ];
     for (const pos of sealCoords) {
       const g = new THREE.Group();
       g.position.copy(pos);
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(0.32, 0.44, 6),
-        new THREE.MeshBasicMaterial({ color: 0xb91c1c, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+      const sealPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.18, 1.18),
+        new THREE.MeshBasicMaterial({
+          map: sealTex,
+          transparent: true,
+          opacity: 0.92,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
       );
-      ring.rotation.x = -Math.PI / 2;
-      g.add(ring);
+      sealPlane.rotation.x = -Math.PI / 2;
+      const sealGlow = new THREE.PointLight(0xdc1428, 1.15, 3.2, 1.8);
+      sealGlow.position.set(0, 0.45, 0);
+      g.add(sealPlane, sealGlow);
       g.visible = false;
       this.stageGroup.add(g);
       this.stage2Seals.push({ pos, triggered: false, mesh: g });
     }
+
+    // Physical Binding Paper hidden inside Hallway Locker #2 (revealed when opened)
+    const paperTex = texLoader.load('/assets/textures/binding_paper.png');
+    paperTex.colorSpace = THREE.SRGBColorSpace;
+    const paperMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.28, 0.36),
+      new THREE.MeshBasicMaterial({ map: paperTex, side: THREE.DoubleSide })
+    );
+    paperMesh.position.set(-3.55, 0.78, 4.05);
+    paperMesh.rotation.set(-Math.PI * 0.42, 0.25, 0);
+    paperMesh.visible = false;
+    this.stageGroup.add(paperMesh);
+    this.bindingPaperProp = paperMesh;
   }
 
   private updateStageProgression(
@@ -1572,9 +1653,7 @@ export class FirstContactDirector {
 
     actors.guy.inventory.key203 = true;
     actors.girl.inventory.key203 = true;
-    actors.guy.inventory.bindingPaper = true;
-    actors.girl.inventory.bindingPaper = true;
-    void this.modals.openItemBriefOnce('bindingPaper');
+    this.domino.blackoutLocked = false;
     this.fork.band2Unlocked = true;
     this.fork.activeBand = 2;
     this.hud.setInventory(active.inventory);

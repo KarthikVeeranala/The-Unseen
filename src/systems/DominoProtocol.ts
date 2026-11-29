@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ActorRig } from '../engine/CharacterController';
 import { PerspectiveLayers } from '../engine/PerspectiveLayers';
 import { LoadedSchoolEnvironment } from '../engine/SceneLoader';
-import { StoryPhase } from '../types/game';
+import { DifficultyMode, StoryPhase } from '../types/game';
 import { PsycheHud } from '../ui/PsycheHud';
 import { AudioManager } from './AudioManager';
 import { CurseAI } from './CurseAI';
@@ -23,11 +23,13 @@ export interface DominoOutcome {
 
 export class DominoProtocol {
   public transSightRemaining = 0;
+  public blackoutLocked = false;
   private blackoutRemaining = 0;
   private dimmedLights: Array<{ light: THREE.PointLight; base: number }> = [];
 
   public reset(perspectives: PerspectiveLayers, camera?: THREE.PerspectiveCamera): void {
     this.transSightRemaining = 0;
+    this.blackoutLocked = false;
     this.blackoutRemaining = 0;
     this.restoreLights();
     perspectives.setTransPerspective(false, camera);
@@ -71,6 +73,7 @@ export class DominoProtocol {
     hud: PsycheHud;
     onJolt: (amt: number) => void;
     protectedDoorIds?: Set<string>;
+    difficulty?: DifficultyMode;
   }): DominoOutcome {
     const {
       origin,
@@ -85,6 +88,7 @@ export class DominoProtocol {
       hud,
       onJolt,
       protectedDoorIds,
+      difficulty = 'cold_sweat',
     } = params;
 
     // 1. CONSEQUENCE A (Environment Grid): Overload nearby lights + trip electromagnetic door latches
@@ -120,7 +124,8 @@ export class DominoProtocol {
 
     if (curseVisible && curseDist < 6.5 && curseAI.state !== 'DEAD') {
       const exposeBoss = phase === 'CURSE_ENCOUNTER' && band === 2;
-      curseAI.stun(env.curseActor, exposeBoss ? 6.5 : 4.5, exposeBoss);
+      const bonusStun = difficulty === 'faint_pulse' ? 2.0 : 0;
+      curseAI.stun(env.curseActor, (exposeBoss ? 6.5 : 4.5) + bonusStun, exposeBoss);
       entityEffect = exposeBoss ? 'EXPOSED' : 'STUNNED';
       audio.playSfx('/assets/audio/oga_horror_horror_sfx/horror_effect1.wav', 0.65, 1.15);
     } else if (curseAI.state !== 'DEAD') {
@@ -130,8 +135,9 @@ export class DominoProtocol {
     }
 
     // 3. CONSEQUENCE C (Psychological Composure & Trans-Perspective Sight)
+    const cost = difficulty === 'faint_pulse' ? 0.15 : difficulty === 'row_three' ? 0.30 : 0.22;
     const wasLowComposure = activeActor.composure < 0.30;
-    activeActor.composure = Math.max(0.08, activeActor.composure - 0.22);
+    activeActor.composure = Math.max(0.08, activeActor.composure - cost);
     hud.setComposure(activeActor.composure);
     onJolt(wasLowComposure ? 0.92 : 0.72);
 
@@ -173,6 +179,7 @@ export class DominoProtocol {
   }
 
   private restoreLights(): void {
+    if (this.blackoutLocked) return;
     for (const item of this.dimmedLights) {
       item.light.intensity = item.base;
     }

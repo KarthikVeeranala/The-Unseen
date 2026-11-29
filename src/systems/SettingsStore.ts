@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   voiceVolume: 0.95,
   sensitivity: 1.0,
   quality: 'high',
+  difficulty: 'cold_sweat',
   filmGrain: true,
   subtitles: true,
 };
