@@ -44,7 +44,8 @@ export class MenuController {
     private settings: SettingsStore,
     private onPlay: () => void,
     private onReturnToTitle?: () => void,
-    private onPauseMenuClosed?: () => void
+    private onPauseMenuClosed?: () => void,
+    private onPaperSfx?: () => void
   ) {
     this.root = document.getElementById('menu-root') ?? document.body;
     this.renderShell();
@@ -338,6 +339,7 @@ export class MenuController {
 
   public openSettings(): void {
     this.activeView = 'settings';
+    this.onPaperSfx?.();
     this.creditsEl.classList.add('hidden');
     this.modalTitleEl.textContent = 'SETTINGS';
     this.modalEl.classList.remove('hidden');
@@ -552,6 +554,7 @@ export class MenuController {
 
   public openCredits(): void {
     this.activeView = 'credits';
+    this.onPaperSfx?.();
     this.modalEl.classList.add('hidden');
     this.creditsPaused = false;
     this.creditsFast = false;
