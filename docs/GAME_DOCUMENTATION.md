@@ -1,96 +1,52 @@
-# THE UNSEEN: FIRST CONTACT — Official Game Design & Technical Documentation
+# THE UNSEEN: FIRST CONTACT — Official Game Documentation
 
 **Genre:** 3D Third-Person Dual-Perspective Psychological Survival Horror  
-**Engine & Stack:** Three.js • TypeScript • Web Audio API • Vite  
-**Repository:** [https://github.com/KarthikVeeranala/The-Unseen](https://github.com/KarthikVeeranala/The-Unseen)  
-**Hackathon:** OUT OF BOUNDS  
+**Stack:** Three.js • TypeScript • Web Audio API • Vite  
+**GitHub:** [https://github.com/KarthikVeeranala/The-Unseen](https://github.com/KarthikVeeranala/The-Unseen)  
+**Live Demo:** [https://karthikveeranala.github.io/The-Unseen/](https://karthikveeranala.github.io/The-Unseen/)  
 
 ---
 
-## 1. Executive Summary & Lore
+## 1. Game Lore — November 1998, St. Jude Academy (Wing B)
 
-**November 1998 — St. Jude Academy (Wing B).**  
-After five o'clock, the hallway lights buzzed dead and every staircase sealed from the outside. Every student roster was cleared—except **Row Three**, crossed out in wet black ink.
+> *"After five o'clock, the hallway lights buzzed dead and every staircase sealed from the outside. Every student roster was cleared—except Row Three, crossed out in wet black ink."*
 
-Two strangers wake locked inside separate rooms of Wing B:
-- **GUY** wakes alone on the cold floor of **Room 101** (*Fear of Abandonment*). His world is wide, ash-grey, and filled with dissolving acoustic echoes.
-- **GIRL** wakes inside **Room 204** (*Fear of Claustrophobia*). Her world is compressed, crimson-lit, and stalked by red-eyed shadow watchers.
+In the abandoned Wing B of St. Jude Academy, two strangers wake separated behind locked classroom doors—each wearing an electronic collar tuned to an anomalous broadcast at **87.3 MHz**. A voice on the dead intercom calls itself only **UNKNOWN**, reminding them that *"if his name stays off paper, the bell never rings."*
 
-Neither can escape alone. Only by switching perspectives (`[TAB]`), tuning an analog radio to **87.3 MHz**, surviving total blackouts and **THE UNMARKED**'s jumpscares, and wielding the **Resonance Fork** can they bind and shatter the entity before the bell rings.
+To survive the night, **GUY** and **GIRL** must bridge two incompatible psychological realities: one sees the hollow ash-grey echoes left behind by vanished students; the other sees the suffocating crimson paranoia of whatever erased them—**THE UNMARKED**.
 
 ---
 
-## 2. Characters & Dual-Perspective Architecture
+## 2. Characters & Dual-Perspective Profiles
 
-| Character | Psychological Domain | Visual & Audio Signature | Exclusive Mechanics |
-| :--- | :--- | :--- | :--- |
-| **GUY** (`guy.glb`) | **Abandonment & Isolation** | Wide FOV, ash-grey desaturated fog, floating dust, dissolving grey `Idle` ash-echoes | Picks up **Flashlight**, **Resonance Fork**, **Room 102 Key**; hears Echo whispers |
-| **GIRL** (`girl.glb`) | **Claustrophobia & Paranoia** | Tight compressed FOV, crimson vignette, CRT static snow, red-eyed shadow watchers | Picks up **Portable Radio**, tunes **87.3 MHz**, perceives **Crimson Ritual Seals** |
-| **THE UNMARKED** (`curse.glb`) | **The Wing B Entity** | Horned silhouette, glowing core when stunned, phases through hallway bench barricades | Lurks until hallway entry; dead-flashlight **Jumpscare** + 3-strike / 0% Composure Game Over |
-
-### Curse Closeup Jumpscare Sequence
-When GUY's flashlight fails during the blackout scare—or when THE UNMARKED lands a melee ambush—the player is thrust into an animated multi-frame closeup jumpscare paired with a piercing shriek and a circular **Mash `[LMB]` / `[E]` to Break Free** struggle meter:
-
-![THE UNMARKED Jumpscare Closeup](../public/assets/ui/curse_jumpscare_1.jpg)
+| Character | Image | Domain & Role |
+| :--- | :---: | :--- |
+| **GUY** (`guy.glb`) | ![GUY](file:///C:/Users/bhupa/.gemini/antigravity/brain/5f22b550-f226-4cde-a0aa-538c3ac4d42c/guy_horror_perspective_1795949370460.jpg) | **Fear of Abandonment & Isolation.** Wide ash-grey fog, floating dust, dissolving grey `Idle` echoes. Picks up **Flashlight**, **Resonance Fork**, and **Room 102 Key**. |
+| **GIRL** (`girl.glb`) | ![GIRL](file:///C:/Users/bhupa/.gemini/antigravity/brain/5f22b550-f226-4cde-a0aa-538c3ac4d42c/girl_horror_perspective_1795949373383.jpg) | **Fear of Claustrophobia & Paranoia.** Compressed FOV, crimson vignette, CRT snow, red-eyed doorway watchers. Picks up **Portable Radio**, tunes **87.3 MHz**, perceives **Crimson Seals**. |
+| **THE UNMARKED** (`curse.glb`) | ![THE UNMARKED](file:///C:/Users/bhupa/.gemini/antigravity/brain/5f22b550-f226-4cde-a0aa-538c3ac4d42c/curse_jumpscare_closeup_1795966069773.jpg) | **The Wing B Entity.** Lurks until the player enters `Hallway_Lobby`, then hunts and phases through hallway bench barricades. 3 Jumpscares or 0% Composure = Game Over. |
 
 ---
 
-## 3. Environment & Scene Layout (`School_Layout.glb`)
+## 3. Items & Assets (`[C]` Radial Wheel)
 
-Wing B is modeled as a continuous, collision-verified 3D school wing with interactive doors, slamming lockers, flickering red emergency fixtures, wall clocks, and barricaded hallways:
-- **Room 101:** GUY's starting classroom with desks, chairs, and **Flashlight** pickup.
-- **Room 204:** GIRL's starting room with **Portable Radio** and doorway watchers.
-- **AV & Records Room:** Houses the altered **Attendance Register** (`Row 03` scratched out, `87.3 MHz` etched in margin).
-- **Hallway Lobby & Lockers:** Barricaded with stacked benches (which THE UNMARKED phases through); **Locker #2** conceals the **3 Binding Papers**.
-- **Storage Room:** Houses the **Resonance Fork** (`fork.glb`) triggering the **Total Blackout Scare**.
-- **Principal's Office & Room 102:** Houses **School Key 203** (`School_key_203.glb`) and the final exorcism arena.
-
----
-
-## 4. Items & Inventory System (`[C]` Radial Wheel)
-
-Players hold **`[C]`** to open the borderless icon-only **Radial Item Wheel** and press **`[LMB]`** to use the equipped item:
-
-| Item | Asset / Icon | Gameplay Function |
-| :--- | :--- | :--- |
-| **Flashlight** | `Flashlight.glb` / `icon_torch.jpg` | Illuminates pitch-black rooms and total blackouts; flickers & dies before the first jumpscare |
-| **Portable Radio** | `small_radio.glb` / `icon_radio.png` | Opens the Analog Tuner (`87.3 MHz`, drag or scroll wheel) to receive `UNKNOWN` transmissions |
-| **Resonance Fork** | `fork.glb` / `icon_fork.png` | Triggers **The Domino Protocol**; stuns THE UNMARKED within `6.5m` |
-| **Attendance Register** | `attendance_sheet.png` | Clue document revealing the scratched-out Row 03 and `87.3 MHz` frequency |
-| **Binding Papers (×3)** | `binding_paper.png` / `icon_binding_paper.png` | Collected from Hallway Locker #2; place all 3 around the stunned Curse to lock it down |
-| **Crimson Seal (×1)** | `crimson_seal.jpg` | Manifests once 3/3 Binding Papers lock down THE UNMARKED; apply to shatter & exorcise it |
-
-![Attendance Register Clue](../public/assets/textures/attendance_sheet.png)
-![Binding Paper](../public/assets/textures/binding_paper.png)
-![Crimson Ritual Seal](../public/assets/textures/crimson_seal.jpg)
+- **Flashlight (`Flashlight.glb` / `icon_torch.jpg`):** Illuminates pitch-black rooms and Total Blackout; fails before the first jumpscare.
+- **Portable Radio (`small_radio.glb` / `icon_radio.png`):** Analog tuner (drag or scroll wheel to `87.3 MHz`) to receive `UNKNOWN` transmissions.
+- **Resonance Fork (`fork.glb` / `icon_fork.png`):** Triggers **The Domino Protocol**; stuns THE UNMARKED within `6.5m` or alerts it from afar.
+- **Attendance Register (`attendance_sheet.png`):** Reveals Row 03 scratched out and `87.3 MHz` etched in the margin.
+- **Binding Papers (×3) (`binding_paper.png` / `icon_binding_paper.png`):** Hidden inside **Hallway Locker #2**; place all 3 around the stunned Curse to lock it down.
+- **Crimson Ritual Seal (×1) (`crimson_seal.jpg`):** Manifests once 3/3 Binding Papers bind THE UNMARKED; apply to shatter & exorcise it.
 
 ---
 
-## 5. Signature Mechanism — The Domino Protocol
+## 4. Core Game Mechanics & Special Mechanism — The Domino Protocol
 
-Striking the **Resonance Fork** (`[LMB]`) triggers **3 interconnected consequences** across **Environment Power**, **Player Psyche**, and **Curse AI**:
+### Core Mechanics
+1. **Dual-Perspective Switching (`[TAB]`):** Instant `0.25s` swap with first-time tutorial and no repeated voicelines.
+2. **Total Blackout Scare:** Shuts off all room lights AND red flickering emergency fixtures, leaving only the player's Torch and loud phantom footsteps before the animated dead-flashlight Jumpscare (**Mash `[LMB]` / `[E]`**).
+3. **3-Step Boss Exorcism:** Stun with **Resonance Fork** → Place **3 Binding Papers** → Manifest & apply **1 Crimson Seal** → `Curse_Death` → `UNKNOWN` radio → **TO BE CONTINUED...**
 
-```
-[Player Strikes Resonance Fork (LMB)]
-   ├──► (1) ENVIRONMENT POWER: Blows nearby lights, triggers Total Blackout dips, unlocks electronic latches
-   ├──► (2) PSYCHOLOGICAL COMPOSURE: Drains Composure (-22%) & grants 6.5s Trans-Perspective Sight
-   └──► (3) ENTITY AI (Situation-Dependent):
-           ├── If THE UNMARKED is < 6.5m ──► STUNS & EXPOSES CORE (allows placing Binding Papers)
-           └── If THE UNMARKED is > 6.5m ──► ALERTS & ENRAGES IT to hunt your exact position
-```
-
----
-
-## 6. Boss Exorcism Loop (`CURSE_ENCOUNTER`)
-
-1. **Stun:** Strike the **Resonance Fork** within `6.5m` of **THE UNMARKED**.
-2. **Bind (3/3):** Equip **Binding Paper** and place **3 Binding Papers** around the stunned entity to lock it in place (`CURSE BOUND`).
-3. **Exorcise (1/1):** Locking it down manifests **1 Crimson Ritual Seal**. Equip and apply it to trigger `Curse_Death`, the final `UNKNOWN` radio transmission, and **TO BE CONTINUED...**.
-
----
-
-## 7. Difficulty Tiers
-
-- **Faint Pulse** *(Easy)* — Slower Curse pursuit (`0.8x`), lighter composure drain (`0.75x`).
-- **Cold Sweat** *(Medium — Default)* — Balanced psychological survival pacing (`1.0x`).
-- **Row Three** *(Hard)* — Relentless pursuit (`1.25x`), severe composure drain (`1.3x`).
+### Special Mechanism: The Domino Protocol
+One action—striking the **Resonance Fork (`[LMB]`)**—simultaneously cascades across three interconnected systems:
+1. **Environment Power:** Blows nearby lights and trips electronic door latches.
+2. **Psychological Composure:** Drains `-22%` Composure while granting `6.5s` Trans-Perspective Sight.
+3. **Situation-Dependent Entity AI:** Stuns & exposes THE UNMARKED if `< 6.5m`, or alerts & enrages it to hunt your exact position if `> 6.5m`.

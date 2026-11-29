@@ -2,74 +2,152 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>THE UNSEEN: FIRST CONTACT — Game Documentation</title>
+<title>THE UNSEEN: FIRST CONTACT — Official Game Documentation</title>
 <style>
-  body { font-family: 'Segoe UI', Arial, sans-serif; color: #1a1c22; max-width: 820px; margin: 28px auto; line-height: 1.5; font-size: 13px; }
-  h1 { color: #8b111c; border-bottom: 2px solid #8b111c; padding-bottom: 6px; font-size: 24px; }
-  h2 { color: #111827; border-bottom: 1px solid #d1d5db; padding-bottom: 4px; margin-top: 22px; font-size: 17px; }
-  h3 { color: #7f1d1d; margin-top: 14px; font-size: 14px; }
-  table { width: 100%; border-collapse: collapse; margin: 10px 0 16px; font-size: 12px; }
+  @page { margin: 16mm 14mm; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; color: #1a1c22; max-width: 840px; margin: 0 auto; line-height: 1.5; font-size: 12.5px; }
+  h1 { color: #8b111c; border-bottom: 2px solid #8b111c; padding-bottom: 6px; font-size: 24px; margin-bottom: 6px; }
+  .meta { color: #4b5563; font-size: 12px; margin-bottom: 18px; }
+  h2 { color: #111827; border-bottom: 1px solid #d1d5db; padding-bottom: 4px; margin-top: 22px; font-size: 16.5px; page-break-after: avoid; }
+  h3 { color: #7f1d1d; margin: 12px 0 6px; font-size: 14px; page-break-after: avoid; }
+  .lore-box { background: #111318; color: #e5e7eb; padding: 14px 18px; border-left: 4px solid #991b1b; border-radius: 4px; margin: 10px 0 18px; }
+  .lore-box p { margin: 6px 0; }
+  .char-row { display: flex; gap: 16px; align-items: center; border: 1px solid #d1d5db; border-left: 4px solid #374151; background: #f9fafb; padding: 12px; border-radius: 6px; margin-bottom: 12px; page-break-inside: avoid; }
+  .char-row.girl { border-left-color: #991b1b; }
+  .char-row.curse { border-left-color: #111827; background: #f3f4f6; }
+  .char-row img { width: 175px; height: 125px; object-fit: cover; border-radius: 4px; border: 1px solid #9ca3af; flex-shrink: 0; }
+  .char-info h3 { margin-top: 0; }
+  .char-info p { margin: 4px 0; }
+  .item-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 12px 0 18px; page-break-inside: avoid; }
+  .item-card { border: 1px solid #d1d5db; padding: 10px; border-radius: 6px; text-align: center; background: #f9fafb; }
+  .item-card img { width: 96px; height: 96px; object-fit: contain; border-radius: 4px; background: #0f1117; padding: 6px; }
+  .item-card h4 { margin: 8px 0 4px; font-size: 12.5px; color: #111827; }
+  .item-card p { margin: 0; font-size: 11px; color: #4b5563; line-height: 1.35; }
+  .env-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0 16px; page-break-inside: avoid; }
+  .env-card { border: 1px solid #d1d5db; border-radius: 6px; overflow: hidden; background: #f9fafb; text-align: center; }
+  .env-card img { width: 100%; height: 150px; object-fit: cover; display: block; }
+  .env-card span { display: block; padding: 6px; font-size: 11.5px; font-weight: 600; color: #374151; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 16px; font-size: 11.8px; }
   th, td { border: 1px solid #d1d5db; padding: 7px 9px; text-align: left; }
   th { background: #111827; color: #f9fafb; }
-  pre { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 6px; font-size: 11.5px; overflow-x: auto; }
-  .gallery { display: flex; gap: 14px; flex-wrap: wrap; margin: 12px 0; }
-  .card { border: 1px solid #d1d5db; padding: 8px; border-radius: 6px; width: 230px; text-align: center; background: #f9fafb; }
-  .card img { width: 100%; height: 150px; object-fit: cover; border-radius: 4px; }
-  .card span { display: block; margin-top: 6px; font-size: 11.5px; font-weight: 600; color: #374151; }
-  .hero-img { width: 100%; max-height: 260px; object-fit: cover; border-radius: 6px; border: 2px solid #8b111c; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 6px; font-size: 11px; overflow-x: auto; line-height: 1.45; }
+  .domino-box { border: 1px solid #991b1b; background: #fef2f2; padding: 12px 14px; border-radius: 6px; margin: 10px 0; page-break-inside: avoid; }
 </style>
 </head>
 <body>
-  <h1>THE UNSEEN: FIRST CONTACT — Game Documentation</h1>
-  <p><strong>Genre:</strong> 3D Third-Person Dual-Perspective Psychological Survival Horror &nbsp;|&nbsp; <strong>Stack:</strong> Three.js, TypeScript, Web Audio API, Vite<br/>
-  <strong>GitHub:</strong> https://github.com/KarthikVeeranala/The-Unseen &nbsp;|&nbsp; <strong>Event:</strong> OUT OF BOUNDS Hackathon</p>
-
-  <h2>1. Executive Summary &amp; Lore</h2>
-  <p><strong>November 1998 — St. Jude Academy (Wing B).</strong> After five o'clock, the hallway lights buzzed dead and every staircase sealed from the outside. Every student roster was cleared—except <strong>Row Three</strong>, crossed out in wet black ink.</p>
-  <p>Two strangers wake locked inside separate rooms of Wing B: <strong>GUY</strong> in Room 101 (<em>Fear of Abandonment</em>) and <strong>GIRL</strong> in Room 204 (<em>Fear of Claustrophobia</em>). Players must switch perspectives (<code>[TAB]</code>), tune an analog radio (<code>87.3 MHz</code>), survive total blackouts and Curse jumpscares, and wield the Resonance Fork to bind and shatter <strong>THE UNMARKED</strong>.</p>
-
-  <h2>2. Characters &amp; Dual-Perspective Architecture</h2>
-  <table>
-    <tr><th>Character</th><th>Domain</th><th>Visual &amp; Audio Signature</th><th>Exclusive Mechanics</th></tr>
-    <tr><td><strong>GUY</strong> (<code>guy.glb</code>)</td><td>Abandonment &amp; Isolation</td><td>Wide FOV, ash-grey fog, floating dust, dissolving grey <code>Idle</code> echoes</td><td>Flashlight, Resonance Fork, Room 102 Key, Echo whispers</td></tr>
-    <tr><td><strong>GIRL</strong> (<code>girl.glb</code>)</td><td>Claustrophobia &amp; Paranoia</td><td>Compressed FOV, crimson vignette, CRT snow, red-eyed watchers</td><td>Portable Radio, Analog Tuner (87.3 MHz), Crimson Ritual Seals</td></tr>
-    <tr><td><strong>THE UNMARKED</strong> (<code>curse.glb</code>)</td><td>Wing B Entity</td><td>Horned silhouette, glowing core when stunned, phases through benches</td><td>Lurks until hallway entry; dead-flashlight Jumpscare + 3-strike / 0% Game Over</td></tr>
-  </table>
-
-  <h3>Curse Closeup Jumpscare &amp; Mash-to-Escape</h3>
-  <p>When GUY's flashlight dies during the blackout scare—or on melee ambush—an animated multi-frame closeup jumpscare triggers with shriek SFX and a circular <strong>Mash [LMB] / [E]</strong> escape meter:</p>
-  <img class="hero-img" src="../public/assets/ui/curse_jumpscare_1.jpg" alt="THE UNMARKED Jumpscare Closeup" />
-
-  <h2>3. Wing B Environment (<code>School_Layout.glb</code>)</h2>
-  <ul>
-    <li><strong>Room 101:</strong> GUY's starting classroom with desks, chairs, and Flashlight pickup.</li>
-    <li><strong>Room 204:</strong> GIRL's starting room with Portable Radio and doorway shadow watchers.</li>
-    <li><strong>AV &amp; Records Room:</strong> Houses the altered Attendance Register (Row 03 scratched out, <code>87.3 MHz</code>).</li>
-    <li><strong>Hallway Lobby &amp; Lockers:</strong> Bench barricades (THE UNMARKED phases through); <strong>Locker #2</strong> holds <strong>3 Binding Papers</strong>.</li>
-    <li><strong>Storage, Principal's Office &amp; Room 102:</strong> Resonance Fork, School Key 203, and the final exorcism arena.</li>
-  </ul>
-
-  <h2>4. Items &amp; Assets (<code>[C]</code> Radial Wheel)</h2>
-  <div class="gallery">
-    <div class="card"><img src="../public/assets/textures/attendance_sheet.png" alt="Attendance Register" /><span>Attendance Register (87.3 MHz Clue)</span></div>
-    <div class="card"><img src="../public/assets/textures/binding_paper.png" alt="Binding Paper" /><span>Binding Papers (×3, Locker #2)</span></div>
-    <div class="card"><img src="../public/assets/textures/crimson_seal.jpg" alt="Crimson Seal" /><span>Crimson Ritual Seal (×1 Final Kill)</span></div>
+  <h1>THE UNSEEN: FIRST CONTACT — Official Game Documentation</h1>
+  <div class="meta">
+    <strong>Genre:</strong> 3D Third-Person Dual-Perspective Psychological Survival Horror &nbsp;|&nbsp;
+    <strong>Stack:</strong> Three.js, TypeScript, Web Audio API, Vite<br/>
+    <strong>GitHub:</strong> https://github.com/KarthikVeeranala/The-Unseen &nbsp;|&nbsp;
+    <strong>Live Demo:</strong> https://karthikveeranala.github.io/The-Unseen/
   </div>
 
-  <h2>5. Signature Mechanism — The Domino Protocol</h2>
-  <pre>[Player Strikes Resonance Fork (LMB)]
-   ├──► (1) ENVIRONMENT POWER: Blows nearby lights, triggers Total Blackout, unlocks latches
-   ├──► (2) PSYCHOLOGICAL COMPOSURE: Drains Composure (-22%) &amp; grants 6.5s Trans-Perspective Sight
-   └──► (3) ENTITY AI (Situation-Dependent):
-           ├── If THE UNMARKED &lt; 6.5m ──► STUNS &amp; EXPOSES CORE (place Binding Papers)
-           └── If THE UNMARKED &gt; 6.5m ──► ALERTS &amp; ENRAGES IT to hunt your position</pre>
+  <h2>1. Game Lore — November 1998, St. Jude Academy (Wing B)</h2>
+  <div class="lore-box">
+    <p><em>"After five o'clock, the hallway lights buzzed dead and every staircase sealed from the outside. Every student roster was cleared—except Row Three, crossed out in wet black ink."</em></p>
+    <p>In the abandoned Wing B of St. Jude Academy, two strangers wake up separated behind locked classroom doors—each wearing a faint electronic collar tuned to an anomalous broadcast at <strong>87.3 MHz</strong>. A voice on the dead intercom calls itself only <strong>UNKNOWN</strong>, reminding them that <em>"if his name stays off paper, the bell never rings."</em></p>
+    <p>To survive the night, GUY and GIRL must bridge two incompatible psychological realities: one sees the hollow ash-grey echoes left behind by vanished students; the other sees the suffocating crimson paranoia of whatever erased them—<strong>THE UNMARKED</strong>.</p>
+  </div>
 
-  <h2>6. Boss Exorcism Loop &amp; Difficulty Tiers</h2>
-  <ol>
-    <li><strong>Stun:</strong> Strike the <strong>Resonance Fork</strong> within <code>6.5m</code> of THE UNMARKED.</li>
-    <li><strong>Bind (3/3):</strong> Place <strong>3 Binding Papers</strong> around the stunned entity to lock it in place.</li>
-    <li><strong>Exorcise (1/1):</strong> Apply the manifested <strong>Crimson Seal</strong> → <code>Curse_Death</code> → <code>UNKNOWN</code> radio → <strong>TO BE CONTINUED...</strong></li>
-  </ol>
-  <p><strong>Difficulties:</strong> <em>Faint Pulse</em> (Easy, 0.8x speed), <em>Cold Sweat</em> (Medium, 1.0x), <em>Row Three</em> (Hard, 1.25x speed).</p>
+  <h2>2. Characters &amp; Dual-Perspective Profiles</h2>
+
+  <div class="char-row">
+    <img src="file:///C:/Users/bhupa/.gemini/antigravity/brain/5f22b550-f226-4cde-a0aa-538c3ac4d42c/guy_horror_perspective_1795949370460.jpg" alt="GUY Perspective" />
+    <div class="char-info">
+      <h3>GUY (<code>guy.glb</code>) — Fear of Abandonment &amp; Isolation</h3>
+      <p><strong>Psychological Domain:</strong> Wide, cold ash-grey fog, floating dust motes, and dissolving grey <code>Idle</code> ash-echoes pointing toward hidden clues.</p>
+      <p><strong>Role &amp; Items:</strong> Wakes alone in Room 101. Finds the <strong>Flashlight</strong>, investigates the <strong>Storage Resonance Fork</strong>, tracks acoustic Echo whispers, and recovers <strong>Room 102 Key</strong>.</p>
+    </div>
+  </div>
+
+  <div class="char-row girl">
+    <img src="file:///C:/Users/bhupa/.gemini/antigravity/brain/5f22b550-f226-4cde-a0aa-538c3ac4d42c/girl_horror_perspective_1795949373383.jpg" alt="GIRL Perspective" />
+    <div class="char-info">
+      <h3>GIRL (<code>girl.glb</code>) — Fear of Claustrophobia &amp; Paranoia</h3>
+      <p><strong>Psychological Domain:</strong> Compressed narrow FOV, pulsing crimson vignette, CRT static snow, and black red-eyed shadow watchers lurking in doorways.</p>
+      <p><strong>Role &amp; Items:</strong> Wakes inside Room 204. Finds the <strong>Portable Radio</strong>, tunes <strong>87.3 MHz</strong> to unlock GUY's Room 101 latch, and perceives <strong>Crimson Ritual Seals</strong> invisible to GUY.</p>
+    </div>
+  </div>
+
+  <div class="char-row curse">
+    <img src="file:///C:/Users/bhupa/.gemini/antigravity/brain/5f22b550-f226-4cde-a0aa-538c3ac4d42c/curse_jumpscare_closeup_1795966069773.jpg" alt="THE UNMARKED Curse" />
+    <div class="char-info">
+      <h3>THE UNMARKED (<code>curse.glb</code>) — The Wing B Entity</h3>
+      <p><strong>Behavior &amp; Threat:</strong> A horned silhouette that lurks at standoff distance while the player is inside rooms, then actively hunts once the player enters <strong>Hallway_Lobby</strong>—phasing straight through stacked bench barricades.</p>
+      <p><strong>Jumpscare &amp; Kill Rules:</strong> Cuts GUY's flashlight dead for a multi-frame closeup jumpscare (<strong>Mash [LMB] / [E]</strong> to break free). Suffering <strong>3 Jumpscares</strong> or reaching <strong>0% Composure</strong> triggers Game Over.</p>
+    </div>
+  </div>
+
+  <h2>3. Wing B Environment (<code>School_Layout.glb</code>)</h2>
+  <div class="env-grid">
+    <div class="env-card">
+      <img src="file:///C:/Users/bhupa/.gemini/antigravity/brain/5f22b550-f226-4cde-a0aa-538c3ac4d42c/ps1_horror_hallway_concept_1795893869234.jpg" alt="Wing B Corridor" />
+      <span>Wing B Corridor — Flickering Emergency Lights &amp; Lockers</span>
+    </div>
+    <div class="env-card">
+      <img src="file:///C:/Users/bhupa/.gemini/antigravity/brain/5f22b550-f226-4cde-a0aa-538c3ac4d42c/ps1_college_hallway_otherworld_dread_1795893872888.jpg" alt="Otherworld Dread" />
+      <span>Otherworld Dread — Total Blackout &amp; Crimson Distortion</span>
+    </div>
+  </div>
+
+  <h2>4. Items &amp; Assets (<code>[C]</code> Borderless Radial Wheel)</h2>
+  <div class="item-grid">
+    <div class="item-card">
+      <img src="../public/assets/ui/icon_torch.jpg" alt="Flashlight" />
+      <h4>Flashlight (<code>Flashlight.glb</code>)</h4>
+      <p>Primary light source in Room 101 and during the Total Blackout. Dies before the first jumpscare.</p>
+    </div>
+    <div class="item-card">
+      <img src="../public/assets/ui/icon_radio.png" alt="Portable Radio" />
+      <h4>Portable Radio (<code>small_radio.glb</code>)</h4>
+      <p>Analog tuner (drag or scroll wheel to <strong>87.3 MHz</strong>) to receive <code>UNKNOWN</code> transmissions.</p>
+    </div>
+    <div class="item-card">
+      <img src="../public/assets/ui/icon_fork.png" alt="Resonance Fork" />
+      <h4>Resonance Fork (<code>fork.glb</code>)</h4>
+      <p>Triggers <strong>The Domino Protocol</strong>. Stuns THE UNMARKED within 6.5m or alerts it from afar.</p>
+    </div>
+    <div class="item-card">
+      <img src="../public/assets/textures/attendance_sheet.png" alt="Attendance Register" />
+      <h4>Attendance Register</h4>
+      <p>AV &amp; Records clue showing Row 03 scratched out and <strong>87.3 MHz</strong> etched in the margin.</p>
+    </div>
+    <div class="item-card">
+      <img src="../public/assets/ui/icon_binding_paper.png" alt="Binding Papers" />
+      <h4>Binding Papers (×3)</h4>
+      <p>Hidden inside <strong>Hallway Locker #2</strong>. Place all 3 around the stunned Curse to lock it down.</p>
+    </div>
+    <div class="item-card">
+      <img src="../public/assets/textures/crimson_seal.jpg" alt="Crimson Ritual Seal" />
+      <h4>Crimson Seal (×1)</h4>
+      <p>Manifests once 3/3 Binding Papers bind THE UNMARKED. Apply to shatter &amp; exorcise it.</p>
+    </div>
+  </div>
+
+  <h2>5. Core Game Mechanics</h2>
+  <table>
+    <tr><th>System</th><th>Controls &amp; Behavior</th></tr>
+    <tr><td><strong>Dual-Perspective Switching</strong></td><td>Press <code>[TAB]</code> (<code>0.25s</code> cooldown) to swap between GUY and GIRL. First-time unlock prompts a tutorial; switching never repeats finished voicelines.</td></tr>
+    <tr><td><strong>Total Blackout Scare</strong></td><td>Picking up the Resonance Fork shuts off all room lights AND red flickering emergency fixtures (pitch-black fog), leaving only the player's Torch and loud phantom footsteps before the dead-flashlight Jumpscare.</td></tr>
+    <tr><td><strong>Animated Jumpscare &amp; Mash</strong></td><td>Alternating closeup frames + loud shriek SFX + circular <strong>Mash [LMB] / [E]</strong> meter (12 presses in 5.0s). 3 Jumpscares or 0% Composure triggers Game Over with Checkpoint Retry.</td></tr>
+    <tr><td><strong>3-Step Boss Exorcism</strong></td><td>(1) Stun THE UNMARKED with the <strong>Resonance Fork</strong> → (2) Place <strong>3 Binding Papers</strong> around it while stunned → (3) Manifest &amp; apply <strong>1 Crimson Seal</strong> → <code>Curse_Death</code> → <code>UNKNOWN</code> radio → <strong>TO BE CONTINUED...</strong></td></tr>
+    <tr><td><strong>Difficulty Tiers</strong></td><td><strong>Faint Pulse</strong> (Easy, 0.8× Curse speed / 0.75× drain), <strong>Cold Sweat</strong> (Medium, 1.0×), <strong>Row Three</strong> (Hard, 1.25× speed / 1.3× drain).</td></tr>
+  </table>
+
+  <h2>6. Special Mechanism Documentation — The Domino Protocol</h2>
+  <div class="domino-box">
+    <strong>Why It Qualifies (Interconnected Systems):</strong> One player action—striking the <strong>Resonance Fork</strong> (<code>[LMB]</code>)—simultaneously cascades across <strong>three interconnected gameplay systems</strong>, producing different outcomes based on distance and forcing tactical risk-reward decisions.
+  </div>
+  <pre>[SINGLE ACTION: Player Strikes Resonance Fork (LMB)]
+   ├──► 1. ENVIRONMENT POWER SYSTEM
+   │       • Blows nearby classroom/corridor lights into darkness
+   │       • Trips electronic door latches (unlocking alternate routes)
+   ├──► 2. PSYCHOLOGICAL COMPOSURE &amp; VISION SYSTEM
+   │       • Drains -22% Composure (pushing player closer to 0% Game Over)
+   │       • Grants 6.5s Trans-Perspective Sight (GUY sees GIRL's seals/watchers &amp; vice versa)
+   └──► 3. ENTITY AI SYSTEM (Situation-Dependent Outcome)
+           ├── IF THE UNMARKED is within 6.5m ──► STUNS &amp; EXPOSES CORE (window to place Binding Papers)
+           └── IF THE UNMARKED is beyond 6.5m ──► ALERTS &amp; ENRAGES IT to hunt your exact position</pre>
 </body>
 </html>
