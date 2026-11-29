@@ -707,3 +707,16 @@ body,
   letter-spacing: 0.9px;
   color: var(--ink-dim);
 }
+
+.scene-fade-overlay {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  z-index: 80;
+  pointer-events: none;
+}
+
+.scene-fade-overlay.hidden {
+  display: none;
+}

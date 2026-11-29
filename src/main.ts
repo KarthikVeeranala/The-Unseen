@@ -1,11 +1,15 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import './ui/menu.css';
 import { CharacterController } from './engine/CharacterController';
 import { CollisionWorld } from './engine/Collision';
 import { PostFX } from './engine/PostFX';
 import { LoadedSchoolEnvironment, SceneLoader } from './engine/SceneLoader';
+import { FirstContactDirector } from './scenes/FirstContactDirector';
 import { TitleDiorama } from './scenes/TitleDiorama';
+import { AudioManager } from './systems/AudioManager';
 import { CompanionAI } from './systems/CompanionAI';
+import { RadioSystem } from './systems/RadioSystem';
 import { SettingsStore } from './systems/SettingsStore';
 import { MenuController } from './ui/MenuController';
 import { PsycheHud } from './ui/PsycheHud';
@@ -23,15 +27,20 @@ class GameMain {
   private env: LoadedSchoolEnvironment | null = null;
   private titleDiorama: TitleDiorama;
   private psycheHud: PsycheHud;
+  private audio: AudioManager;
+  private radio = new RadioSystem();
+  private director: FirstContactDirector;
   private menu: MenuController;
 
   private clock = new THREE.Clock();
   private yaw = 0;
-  private pitch = -0.06;
+  private pitch = -0.05;
   private keys = new Set<string>();
   private inGame = false;
   private slamIndex = 0;
   private switchCooldown = 0;
+  private stepTimer = 0;
+  private assetsReady = false;
 
   public constructor() {
     const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -54,14 +63,30 @@ class GameMain {
 
     const hudRoot = document.getElementById('hud-root') ?? document.body;
     this.psycheHud = new PsycheHud(hudRoot);
+    this.audio = new AudioManager(this.settings, this.psycheHud);
+
+    this.director = new FirstContactDirector(
+      this.characters,
+      this.companion,
+      this.audio,
+      this.radio,
+      this.psycheHud,
+      () => this.env,
+      (y, p) => {
+        this.yaw = y;
+        this.pitch = p;
+      },
+      () => this.camera
+    );
 
     this.menu = new MenuController(
       this.settings,
-      () => this.enterCorridor(),
+      () => this.startGame(),
       () => this.returnToTitle(),
       () => {
         // Resumed from Pause Settings cleanly
-      }
+      },
+      () => this.audio.playPaperSfx()
     );
 
     this.setupLighting();
@@ -75,11 +100,11 @@ class GameMain {
   }
 
   private setupLighting(): void {
-    const ambient = new THREE.AmbientLight(0x4f5d72, 0.48);
+    const ambient = new THREE.AmbientLight(0x4f5d72, 0.45);
     this.scene.add(ambient);
 
-    // Subtle rim fill on OTS camera so the active character silhouette reads clearly in dark hallways
-    const shoulderFill = new THREE.PointLight(0x8899b5, 0.55, 3.2, 2.0);
+    // Subtle rim fill on OTS camera so protagonist shoulders/head read cleanly in dim rooms
+    const shoulderFill = new THREE.PointLight(0x8899b5, 0.52, 3.0, 2.0);
     shoulderFill.position.set(-0.25, 0.35, -0.35);
     this.camera.add(shoulderFill);
     this.scene.add(this.camera);
@@ -97,43 +122,31 @@ class GameMain {
 
   private async initScene(): Promise<void> {
     this.env = await this.loader.loadSchool(this.scene, this.collision);
+    await this.radio.spawnInRoom204(this.scene, new GLTFLoader());
     await this.characters.loadBoth(this.scene);
-    this.characters.setVisible(this.inGame);
-
-    this.psycheHud.setObjective(
-      'Investigate the locked corridor',
-      'someone erased row three from the register'
-    );
-    const active = this.characters.getActive();
-    if (active) {
-      this.psycheHud.setInventory(active.inventory);
-      this.psycheHud.setSwitchStatus(active.id, 0);
+    this.characters.setVisible(false);
+    this.assetsReady = true;
+    if (this.inGame) {
+      void this.director.beginStory();
     }
   }
 
-  private enterCorridor(): void {
+  private startGame(): void {
     this.inGame = true;
+    this.audio.setTitleMode(false);
     this.titleDiorama.setActive(false);
-    this.characters.setVisible(true);
     this.camera.fov = 60;
-    this.camera.up.set(0, 1, 0);
-    this.yaw = 0;
-    this.pitch = -0.06;
-    this.characters.snapCameraBehindActive(this.camera, this.yaw, this.pitch);
     this.camera.updateProjectionMatrix();
-
-    const active = this.characters.getActive();
-    this.psycheHud.setVisible(true);
-    if (active) {
-      this.psycheHud.setCharacter(active.id);
-      this.psycheHud.setComposure(active.composure);
-      this.psycheHud.setInventory(active.inventory);
-      this.psycheHud.setSwitchStatus(active.id, 0);
+    if (this.assetsReady) {
+      void this.director.beginStory();
     }
   }
 
   private returnToTitle(): void {
     this.inGame = false;
+    this.audio.stopDaisyLoop();
+    this.audio.skipActiveVoice();
+    this.audio.setTitleMode(true);
     this.psycheHud.setVisible(false);
     this.characters.setVisible(false);
     this.titleDiorama.setActive(true);
@@ -146,7 +159,7 @@ class GameMain {
       if (e.code === 'Tab' && this.inGame) {
         e.preventDefault();
         if (!this.menu.isModalOpen()) {
-          this.handleCharacterSwitch();
+          void this.handleCharacterSwitch();
         }
         return;
       }
@@ -163,7 +176,11 @@ class GameMain {
       if (!this.inGame || this.menu.isModalOpen()) return;
 
       if (e.code === 'KeyE') {
-        this.handleInteract();
+        void this.director.onInteract();
+      } else if (e.code === 'KeyQ') {
+        void this.director.onRadioPowerToggle();
+      } else if (e.code === 'Enter') {
+        this.audio.skipActiveVoice();
       } else if (e.code === 'KeyL') {
         this.testSlamLocker();
       } else if (e.code === 'Space') {
@@ -171,7 +188,10 @@ class GameMain {
         this.characters.triggerDodge(this.keys, this.yaw);
       } else if (e.code === 'KeyF') {
         const active = this.characters.getActive();
-        if (active) active.flashlightEnabled = !active.flashlightEnabled;
+        if (active && active.inventory.flashlight) {
+          active.flashlightEnabled = !active.flashlightEnabled;
+          this.audio.playFlashlightClick();
+        }
       }
     });
 
@@ -181,7 +201,11 @@ class GameMain {
 
     canvas.addEventListener('click', () => {
       if (this.inGame && !this.menu.isModalOpen() && !this.menu.isTitleVisible()) {
-        canvas.requestPointerLock?.();
+        try {
+          Promise.resolve(canvas.requestPointerLock?.()).catch(() => {});
+        } catch {
+          // Pointer lock unavailable in embedded sandbox frames
+        }
       }
     });
 
@@ -193,8 +217,15 @@ class GameMain {
     });
   }
 
-  private handleCharacterSwitch(): void {
-    if (this.switchCooldown > 0) return;
+  private async handleCharacterSwitch(): Promise<void> {
+    if (!this.director.tabSwitchUnlocked || this.switchCooldown > 0) return;
+
+    if (this.director.phase === 'SWITCH_TO_GUY_UNLOCKED') {
+      this.switchCooldown = 2.5;
+      await this.director.handleTabSwitch();
+      return;
+    }
+
     const prev = this.characters.getActive();
     if (prev) prev.yaw = this.yaw;
 
@@ -209,46 +240,7 @@ class GameMain {
     this.companion.resetLook();
     this.companion.notifyDialogueBeat(0.3);
     this.switchCooldown = 2.5;
-    this.psycheHud.setSwitchStatus(nextId, this.switchCooldown);
-  }
-
-  private handleInteract(): void {
-    const active = this.characters.getActive();
-    if (!this.env || !active) return;
-
-    // 1. Check nearby Room_101 Flashlight prop pickup
-    if (this.env.flashlight && this.env.flashlight.visible) {
-      const fPos = this.env.flashlight.position;
-      if (Math.hypot(fPos.x - active.position.x, fPos.z - active.position.z) < 2.2) {
-        this.env.flashlight.visible = false;
-        active.inventory.flashlight = true;
-        active.flashlightEnabled = true;
-        this.characters.playOneShot(active, 'Interact', 0.9);
-        this.psycheHud.setObjective(
-          'Return to Hallway_Lobby with the flashlight',
-          'the air feels heavier near the chalkboard'
-        );
-        return;
-      }
-    }
-
-    // 2. Check nearest Door
-    let best = null as typeof this.env.doors[number] | null;
-    let bestDist = 3.0;
-    for (const d of this.env.doors) {
-      const dist = Math.hypot(d.position.x - active.position.x, d.position.z - active.position.z);
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = d;
-      }
-    }
-    if (best) {
-      this.characters.playOneShot(active, 'Interact', 0.6);
-      best.toggle();
-      this.psycheHud.setActionHint(
-        `${best.id} -> ${best.isOpen ? 'OPEN' : 'CLOSED'} • WASD • SHIFT • SPACE DODGE • TAB SWITCH`
-      );
-    }
+    this.psycheHud.setSwitchStatus(nextId, this.switchCooldown, true);
   }
 
   private testSlamLocker(): void {
@@ -256,7 +248,7 @@ class GameMain {
     const locker = this.env.lockers[this.slamIndex % this.env.lockers.length];
     this.slamIndex++;
     locker.slam();
-    this.psycheHud.setObjective('Check the west hallway lockers', "that noise wasn't the wind");
+    this.audio.playLockerSlam();
   }
 
   private animate = (): void => {
@@ -271,7 +263,11 @@ class GameMain {
         lm.update(dt);
       }
       if (this.env.flashlightBeacon) {
-        const showBeacon = this.inGame && !this.menu.isTitleVisible() && Boolean(this.env.flashlight?.visible);
+        const showBeacon =
+          this.inGame &&
+          !this.menu.isTitleVisible() &&
+          this.director.phase === 'GUY_ROOM_EXPLORE' &&
+          Boolean(this.env.flashlight?.visible);
         this.env.flashlightBeacon.visible = showBeacon;
         if (showBeacon) {
           const pulse = 0.5 + 0.5 * Math.sin(elapsed * 2.8);
@@ -293,13 +289,40 @@ class GameMain {
     if (this.inGame && !this.menu.isTitleVisible()) {
       if (this.switchCooldown > 0) {
         this.switchCooldown = Math.max(0, this.switchCooldown - dt);
-        this.psycheHud.setSwitchStatus(this.characters.activeId, this.switchCooldown);
+        this.psycheHud.setSwitchStatus(
+          this.characters.activeId,
+          this.switchCooldown,
+          this.director.tabSwitchUnlocked
+        );
       }
 
       if (!this.menu.isModalOpen()) {
-        this.characters.updateActive(dt, this.keys, this.yaw, this.pitch, this.camera, this.collision);
-        this.companion.update(dt, this.characters, this.collision);
+        const freezeControl = this.director.phase === 'GUY_COLLAPSING';
+        const moveKeys = freezeControl ? new Set<string>() : this.keys;
+        this.characters.updateActive(dt, moveKeys, this.yaw, this.pitch, this.camera, this.collision);
+
+        // Footstep SFX cadence when walking/running
+        const moving =
+          !freezeControl &&
+          (this.keys.has('KeyW') || this.keys.has('KeyS') || this.keys.has('KeyA') || this.keys.has('KeyD'));
+        if (moving) {
+          const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+          this.stepTimer -= dt;
+          if (this.stepTimer <= 0) {
+            this.audio.playFootstep(sprint);
+            this.stepTimer = sprint ? 0.34 : 0.48;
+          }
+        } else {
+          this.stepTimer = 0.1;
+        }
+
+        const companion = this.characters.getCompanion();
+        if (companion && companion.root.visible) {
+          this.companion.update(dt, this.characters, this.collision);
+        }
+        this.director.update(elapsed);
       }
+
       this.postFx.setFearStress(this.psycheHud.getStress(), elapsed);
     } else {
       this.titleDiorama.update(dt, elapsed, this.camera);

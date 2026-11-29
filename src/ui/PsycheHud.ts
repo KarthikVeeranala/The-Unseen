@@ -242,9 +242,14 @@ export class PsycheHud {
     s?.classList.toggle('acquired', inv.bindingPaper);
   }
 
-  public setSwitchStatus(active: CharacterId, cooldownSec: number): void {
+  public setSwitchStatus(active: CharacterId, cooldownSec: number, unlocked = true): void {
     const badge = this.container.querySelector('#hud-switch-badge') as HTMLElement | null;
     if (!badge) return;
+    if (!unlocked) {
+      badge.textContent = '[TAB] SOLO VIEW';
+      badge.classList.remove('cooling');
+      return;
+    }
     const other = active === 'guy' ? 'GIRL' : 'GUY';
     badge.textContent =
       cooldownSec > 0.05
