@@ -54,7 +54,8 @@ export class MenuController {
     private onPauseMenuClosed?: () => void,
     private onPaperSfx?: () => void,
     private onPauseMenuOpened?: () => void,
-    private onContinue?: () => void
+    private onContinue?: () => void,
+    private onSaveGame?: () => void
   ) {
     this.root = document.getElementById('menu-root') ?? document.body;
     this.renderShell();
@@ -91,7 +92,7 @@ export class MenuController {
     this.root.innerHTML = `
       <div class="title-screen" id="title-screen">
         <div class="title-top-meta">
-          <span>ATTENDANCE REGISTER // ROOMS 101–204</span>
+          <span></span>
           <span>PSYCHOLOGICAL SURVIVAL HORROR</span>
         </div>
 
@@ -124,7 +125,7 @@ export class MenuController {
         </div>
 
         <div class="title-footer">
-          <span class="title-load-status" id="title-load-status">PREPARING SCHOOL GROUNDS...</span>
+          <span class="title-load-status hidden" id="title-load-status"></span>
           <span>HEADPHONES RECOMMENDED • DEVELOPED BY KARTHIK V</span>
         </div>
       </div>
@@ -564,8 +565,8 @@ export class MenuController {
       : `
         <button class="action-btn" id="btn-reset-settings">${iconSvg(RotateCcw)}<span>Reset</span></button>
         <div style="display:flex; gap:10px;">
+          ${!this.isTitleVisible() ? '<button class="action-btn" id="btn-save-game"><span>Save Game</span></button>' : ''}
           ${!this.isTitleVisible() ? '<button class="action-btn" id="btn-back-title"><span>Title Menu</span></button>' : ''}
-          <button class="action-btn" id="btn-apply-close"><span>${this.isTitleVisible() ? 'Done' : 'Resume'}</span></button>
         </div>
       `;
 
@@ -636,16 +637,19 @@ export class MenuController {
       this.renderSettingsBody();
     });
 
+    this.modalFootEl.querySelector('#btn-save-game')?.addEventListener('click', (e) => {
+      this.onSaveGame?.();
+      this.refreshContinueButton();
+      this.playSoftTap(310);
+      const btn = e.currentTarget as HTMLButtonElement;
+      btn.innerHTML = '<span>✓ Saved</span>';
+    });
+
     this.modalFootEl.querySelector('#btn-confirm-title')?.addEventListener('click', () => {
       this.playSoftTap(220);
       this.confirmingTitleExit = false;
       this.closeModal();
       this.showTitle();
-    });
-
-    this.modalFootEl.querySelector('#btn-apply-close')?.addEventListener('click', () => {
-      this.playSoftTap(280);
-      this.closeModal();
     });
   }
 

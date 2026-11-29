@@ -111,7 +111,8 @@ class GameMain {
         this.audio.setPaused(true);
         this.director.setPaused(true);
       },
-      () => this.startGame(true)
+      () => this.startGame(true),
+      () => this.director.saveCheckpoint()
     );
     this.audio.onUnlockChange = (unlocked) => this.menu.setSoundUnlocked(unlocked);
     this.menu.setSoundUnlocked(this.audio.isUnlocked());
@@ -250,7 +251,7 @@ class GameMain {
   private returnToTitle(): void {
     this.inGame = false;
     this.audio.setPaused(false);
-    this.director.setPaused(false);
+    this.director.resetToTitle();
     this.audio.stopDaisyLoop();
     this.audio.stopDialStatic();
     this.audio.skipActiveVoice();
@@ -259,7 +260,7 @@ class GameMain {
     this.psycheHud.setVisible(false);
     this.psycheHud.setInteractPrompt(null);
     this.characters.setVisible(false);
-    this.perspectives.apply('guy');
+    this.perspectives.setVisible(false);
     this.titleDiorama.setActive(true);
     this.camera.fov = 56;
     this.camera.updateProjectionMatrix();

@@ -1486,3 +1486,8 @@ body,
   padding: 1px 3px;
   border-radius: 2px;
 }
+
+.dossier-card {
+  background: rgba(9, 10, 14, 0.96) !important;
+  background-image: none !important;
+}

@@ -43,7 +43,16 @@ export class PerspectiveLayers {
     this.scene.add(this.guyGroup);
     this.scene.add(this.girlGroup);
     this.buildLayers();
-    this.apply('guy');
+    this.setVisible(false);
+  }
+
+  public setVisible(visible: boolean): void {
+    if (!visible) {
+      this.guyGroup.visible = false;
+      this.girlGroup.visible = false;
+    } else {
+      this.apply(this.currentId);
+    }
   }
 
   private buildLayers(): void {

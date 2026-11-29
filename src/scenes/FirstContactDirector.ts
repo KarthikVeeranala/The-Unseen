@@ -46,6 +46,29 @@ export class FirstContactDirector {
     this.paused = paused;
   }
 
+  public resetToTitle(): void {
+    this.runToken++;
+    this.phase = 'TITLE';
+    this.paused = false;
+    this.interactLocked = false;
+    this.characters.inputLocked = false;
+    this.characters.cameraOverride = null;
+    this.companion.frozen = false;
+    this.endingEl.classList.add('hidden');
+    this.hud.setCinematicBars(false);
+    this.hud.setWaypoint(0, 0, '', 0, false);
+    this.hud.setInteractPrompt(null);
+    this.modals.reset();
+    this.radio.reset();
+    this.fork.reset();
+    this.domino.reset(this.perspectives, this.getCamera());
+    this.perspectives.setVisible(false);
+    const env = this.getEnv();
+    if (env) {
+      this.curseAI.reset(env.curseActor);
+    }
+  }
+
   public saveCheckpoint(): void {
     const actors = this.characters.actors;
     if (!actors || this.phase === 'TITLE' || this.phase === 'COMPLETE') return;
@@ -131,6 +154,7 @@ export class FirstContactDirector {
       actors.girl.root.visible = data.activeId === 'girl' || data.tabSwitchUnlocked;
       const active = this.characters.getActive()!;
       this.characters.setEquippedHandItem(active, active.inventory.flashlight ? 'flashlight' : 'none');
+      this.perspectives.setVisible(true);
       this.perspectives.apply(active.id, active.flashlightSpot, this.getCamera());
       this.setCameraAim(active.yaw, -0.05);
       this.characters.snapCameraBehindActive(this.getCamera(), active.yaw, -0.05);
@@ -284,6 +308,7 @@ export class FirstContactDirector {
     this.characters.activeId = 'guy';
     this.characters.setVisible(false);
     guy.root.visible = true;
+    this.perspectives.setVisible(true);
     this.perspectives.apply('guy', guy.flashlightSpot, this.getCamera());
     this.setCameraAim(guy.yaw, -0.05);
     this.characters.snapCameraBehindActive(this.getCamera(), guy.yaw, -0.05);
