@@ -8,10 +8,13 @@ export class StoryModals {
   private needleEl!: HTMLImageElement;
   private dialStageEl!: HTMLDivElement;
 
-  private activeModal: 'none' | 'sheet' | 'dial' = 'none';
+  private activeModal: 'none' | 'sheet' | 'dial' | 'brief' = 'none';
   private dialLocked873 = false;
   private currentFreq = 85.0;
   private isDraggingNeedle = false;
+  private briefEl!: HTMLDivElement;
+  private shownBriefs = new Set<string>();
+  private onBriefClosedCb: (() => void) | null = null;
   private onDialLockedCb: (() => void) | null = null;
   private onSheetClosedCb: (() => void) | null = null;
   private onDialClosedCb: (() => void) | null = null;
@@ -65,6 +68,27 @@ export class StoryModals {
     `;
     this.root.appendChild(this.dialEl);
 
+    this.briefEl = document.createElement('div');
+    this.briefEl.className = 'puzzle-overlay hidden';
+    this.briefEl.innerHTML = `
+      <div class="dossier-card item-brief-card">
+        <div class="dossier-head">
+          <h2 id="brief-title">ITEM BRIEFING</h2>
+          <button class="icon-btn" id="btn-brief-close">[SPACE / CLICK]</button>
+        </div>
+        <div class="item-brief-body">
+          <img id="brief-icon" src="" alt="" />
+          <div class="item-brief-copy">
+            <p class="item-brief-desc" id="brief-desc"></p>
+            <p class="item-brief-controls" id="brief-controls"></p>
+          </div>
+        </div>
+      </div>
+    `;
+    this.root.appendChild(this.briefEl);
+    this.briefEl.querySelector('#btn-brief-close')?.addEventListener('click', () => this.closeBrief());
+    this.briefEl.addEventListener('click', () => this.closeBrief());
+
     this.freqReadoutEl = this.dialEl.querySelector('#dial-freq-readout') as HTMLSpanElement;
     this.needleEl = this.dialEl.querySelector('#dial-needle') as HTMLImageElement;
     this.dialStageEl = this.dialEl.querySelector('#dial-stage') as HTMLDivElement;
@@ -104,6 +128,12 @@ export class StoryModals {
           e.stopPropagation();
           this.closeSheet();
         }
+      } else if (this.activeModal === 'brief') {
+        if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          this.closeBrief();
+        }
       } else if (this.activeModal === 'dial') {
         if (e.code === 'Escape') {
           e.preventDefault();
@@ -141,8 +171,59 @@ export class StoryModals {
   public reset(): void {
     this.dialLocked873 = false;
     this.isDraggingNeedle = false;
+    this.shownBriefs.clear();
     this.closeSheet();
     this.closeDial();
+    this.closeBrief();
+  }
+
+  public openItemBriefOnce(item: 'radio' | 'fork' | 'bindingPaper'): Promise<void> {
+    if (this.shownBriefs.has(item)) return Promise.resolve();
+    this.shownBriefs.add(item);
+
+    const meta: Record<typeof item, { title: string; icon: string; desc: string; controls: string }> = {
+      radio: {
+        title: 'PORTABLE RADIO',
+        icon: '/assets/ui/icon_radio.png',
+        desc: 'Picks up Wing B’s anomalous frequencies and transmissions from the dark.',
+        controls: 'LEFT-CLICK while equipped to toggle power or open the Analog Tuner (87.3 MHz).',
+      },
+      fork: {
+        title: 'RESONANCE FORK',
+        icon: '/assets/ui/icon_fork.png',
+        desc: 'Harmonic steel fork that triggers The Domino Protocol: overloads nearby lights & door latches, fractures perception for 6.5s, and stuns THE UNMARKED at close range (or alerts it from afar).',
+        controls: 'LEFT-CLICK to strike • [R] to switch Band 1 / Band 2 (once unlocked).',
+      },
+      bindingPaper: {
+        title: 'BINDING PAPER',
+        icon: '/assets/ui/icon_binding_paper.png',
+        desc: 'Ritual seal sheet used to bind THE UNMARKED once its chest Core is split open.',
+        controls: 'Stun THE UNMARKED with Band 2 Fork, then LEFT-CLICK (or [E]) while equipped.',
+      },
+    };
+
+    const m = meta[item];
+    (this.briefEl.querySelector('#brief-title') as HTMLElement).textContent = m.title;
+    (this.briefEl.querySelector('#brief-icon') as HTMLImageElement).src = m.icon;
+    (this.briefEl.querySelector('#brief-desc') as HTMLElement).textContent = m.desc;
+    (this.briefEl.querySelector('#brief-controls') as HTMLElement).textContent = m.controls;
+
+    this.activeModal = 'brief';
+    this.audio.playPaperSfx();
+    this.briefEl.classList.remove('hidden');
+
+    return new Promise<void>((resolve) => {
+      this.onBriefClosedCb = resolve;
+    });
+  }
+
+  public closeBrief(): void {
+    if (this.activeModal !== 'brief') return;
+    this.activeModal = 'none';
+    this.briefEl.classList.add('hidden');
+    const cb = this.onBriefClosedCb;
+    this.onBriefClosedCb = null;
+    cb?.();
   }
 
   public playPrologueCard(isStillValid: () => boolean): Promise<void> {

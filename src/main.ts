@@ -217,6 +217,13 @@ class GameMain {
 
   private startGame(fromSave = false): void {
     void this.audio.ensureUnlocked();
+    if (!document.fullscreenElement) {
+      try {
+        Promise.resolve(document.documentElement.requestFullscreen?.()).catch(() => {});
+      } catch {
+        // Ignore if fullscreen blocked
+      }
+    }
     this.inGame = true;
     this.pendingContinue = fromSave;
     this.audio.setTitleMode(false);
@@ -341,6 +348,9 @@ class GameMain {
         if (active) {
           this.characters.setEquippedHandItem(active, chosen);
           this.audio.playFlashlightClick();
+          if (chosen === 'radio' || chosen === 'fork' || chosen === 'bindingPaper') {
+            void this.storyModals.openItemBriefOnce(chosen);
+          }
         }
       }
     });

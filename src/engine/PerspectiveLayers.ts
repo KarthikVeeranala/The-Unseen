@@ -183,7 +183,9 @@ export class PerspectiveLayers {
     crtLight.position.set(-11.72, 1.4, -2.4);
     this.girlGroup.add(crtLight);
 
-    // Real subtle pitch-black doorway shadow silhouettes (NO cartoon LED red eyes)
+    // Real dark doorway & corner shadow watchers (including Room 204 so GIRL sees them right after radio pickup)
+    this.addDoorwayWatcher(new THREE.Vector3(5.8, 0, -10.8)); // Inside Room 204 back corner
+    this.addDoorwayWatcher(new THREE.Vector3(4.1, 0, -6.4)); // Room 204 doorway edge
     this.addDoorwayWatcher(new THREE.Vector3(-1.45, 0, -9.2)); // North end of corridor
     this.addDoorwayWatcher(new THREE.Vector3(1.55, 0, -1.6)); // Peeking past doorway recess
     this.addDoorwayWatcher(new THREE.Vector3(-3.35, 0, 5.2)); // Lurking beside far lockers

@@ -442,7 +442,8 @@ export class FirstContactDirector {
           "No power cable. Battery latch is rusted shut... and the casing's warm. Whatever this is, shut up."
         );
         this.interactLocked = false;
-        this.hud.setObjective('Equip Radio via [C] Wheel, then Left-Click to switch it OFF', 'the casing is warm');
+        void this.modals.openItemBriefOnce('radio');
+        this.hud.setObjective('Left-Click while Radio is equipped to switch it OFF', 'the casing is warm');
         this.hud.setActionHint('[C] HOLD: HAND WHEEL • [LMB] RADIO OFF • WASD MOVE');
         return true;
       }
@@ -1295,6 +1296,8 @@ export class FirstContactDirector {
 
     this.forkPickedUp = true;
     this.fork.unlocked = true;
+    this.characters.setEquippedHandItem(active, 'fork');
+    void this.modals.openItemBriefOnce('fork');
     if (env.resonanceFork) env.resonanceFork.visible = false;
     if (env.forkBeacon) env.forkBeacon.visible = false;
     this.characters.playOneShot(active, 'Interact', 0.85);
@@ -1571,6 +1574,7 @@ export class FirstContactDirector {
     actors.girl.inventory.key203 = true;
     actors.guy.inventory.bindingPaper = true;
     actors.girl.inventory.bindingPaper = true;
+    void this.modals.openItemBriefOnce('bindingPaper');
     this.fork.band2Unlocked = true;
     this.fork.activeBand = 2;
     this.hud.setInventory(active.inventory);

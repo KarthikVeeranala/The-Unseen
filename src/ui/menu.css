@@ -1432,3 +1432,39 @@ body,
   pointer-events: none;
   filter: drop-shadow(0 0 8px rgba(220, 38, 38, 0.85));
 }
+
+.item-brief-card {
+  width: min(520px, 88vw);
+  padding: 22px 26px;
+}
+
+.item-brief-body {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 14px 0 4px;
+}
+
+.item-brief-body img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(6, 7, 10, 0.75);
+  padding: 6px;
+}
+
+.item-brief-desc {
+  margin: 0 0 10px;
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #e6dfd2;
+}
+
+.item-brief-controls {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 20px;
+  color: #d4a56e;
+}
