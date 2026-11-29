@@ -311,43 +311,37 @@ export class SceneLoader {
     const group = new THREE.Group();
     group.position.set(x, 0, z);
 
-    // Subtle GTA-style glowing ground ring around the target desk
+    // Subtle thin tabletop objective ring framing the flashlight on Desk_00123
     const ringMat = new THREE.MeshBasicMaterial({
-      color: 0xe6b663,
+      color: 0xe8c47a,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.42,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.76, 36), ringMat);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.19, 0.215, 40), ringMat);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.025;
+    ring.position.y = 0.788;
     ring.name = 'beacon_ring';
     group.add(ring);
 
-    // Faint translucent vertical column above the flashlight
-    const colMat = new THREE.MeshBasicMaterial({
-      color: 0xe6b663,
-      transparent: true,
-      opacity: 0.14,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 1.85, 24, 1, true), colMat);
-    col.position.y = 0.94;
-    col.name = 'beacon_column';
-    group.add(col);
-
-    // Bobbing diamond pin directly above the flashlight
+    // Minimal delicate diamond chevron hovering softly just above the flashlight
     const pinMat = new THREE.MeshBasicMaterial({
-      color: 0xf5d487,
+      color: 0xf4dca4,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.82,
     });
-    const pin = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), pinMat);
-    pin.position.y = 1.18;
+    const pin = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), pinMat);
+    pin.scale.set(0.85, 1.35, 0.85);
+    pin.position.y = 1.06;
     pin.name = 'beacon_pin';
     group.add(pin);
+
+    // Faint warm overhead glint on the flashlight so it catches the player's eye in dark Room_101
+    const glint = new THREE.PointLight(0xffd28a, 0.55, 2.1, 2.0);
+    glint.position.set(0, 1.15, 0);
+    glint.name = 'beacon_glint';
+    group.add(glint);
 
     return group;
   }

@@ -228,12 +228,17 @@ class GameBootstrapPhase1 {
         const showBeacon = this.inGame && !this.menu.isTitleVisible() && Boolean(this.env.flashlight?.visible);
         this.env.flashlightBeacon.visible = showBeacon;
         if (showBeacon) {
-          const pulse = 0.92 + Math.sin(elapsed * 3.4) * 0.08;
-          this.env.flashlightBeacon.scale.set(pulse, 1, pulse);
+          const pulse = 0.5 + 0.5 * Math.sin(elapsed * 2.8);
+          const ring = this.env.flashlightBeacon.getObjectByName('beacon_ring') as THREE.Mesh | undefined;
+          if (ring) {
+            const s = 0.96 + pulse * 0.08;
+            ring.scale.set(s, s, 1);
+            (ring.material as THREE.MeshBasicMaterial).opacity = 0.28 + pulse * 0.24;
+          }
           const pin = this.env.flashlightBeacon.getObjectByName('beacon_pin');
           if (pin) {
-            pin.rotation.y += dt * 1.9;
-            pin.position.y = 1.15 + Math.sin(elapsed * 3.0) * 0.06;
+            pin.rotation.y += dt * 1.6;
+            pin.position.y = 1.05 + Math.sin(elapsed * 2.8) * 0.025;
           }
         }
       }
