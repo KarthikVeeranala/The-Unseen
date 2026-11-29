@@ -77,6 +77,8 @@ export class AudioManager {
     window.addEventListener('pointerdown', unlock, { passive: true });
     window.addEventListener('click', unlock, { passive: true });
     window.addEventListener('keydown', unlock, { passive: true });
+    // Attempt immediate title music playback on load (browsers with autoplay allowed start instantly)
+    void this.ensureUnlocked();
   }
 
   public isUnlocked(): boolean {

@@ -125,6 +125,24 @@ class GameMain {
     this.bindControls(canvas);
     void this.initScene();
     this.animate();
+
+    // Attempt fullscreen on startup & ensure first gesture enters fullscreen if browser blocks auto-fullscreen
+    try {
+      Promise.resolve(document.documentElement.requestFullscreen?.()).catch(() => {});
+    } catch {
+      // Ignore browser gesture requirement
+    }
+    const enterFullscreenOnce = () => {
+      if (!document.fullscreenElement) {
+        try {
+          Promise.resolve(document.documentElement.requestFullscreen?.()).catch(() => {});
+        } catch {
+          // Ignore
+        }
+      }
+    };
+    window.addEventListener('pointerdown', enterFullscreenOnce, { once: true, passive: true });
+    window.addEventListener('keydown', enterFullscreenOnce, { once: true, passive: true });
   }
 
   private setupLighting(): void {

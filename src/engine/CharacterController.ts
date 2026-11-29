@@ -402,6 +402,8 @@ export class CharacterController {
             : 'Idle';
         this.playClip(active, holdClip, true);
       }
+    } else if (active.oneShotTimer <= 0 && this.inputLocked) {
+      this.playClip(active, 'Idle', true);
     }
 
     // Align character body smoothly with camera aim yaw (unless inputLocked / cinematic)
