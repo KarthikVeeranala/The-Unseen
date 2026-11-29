@@ -99,38 +99,65 @@ export class PsycheHud {
   }
 
   private redrawInkLine(stress: number): void {
+    const svgNS = 'http://www.w3.org/2000/svg';
     this.inkBarSvg.innerHTML = '';
-    const rc = rough.svg(this.inkBarSvg);
-    const maxW = 158;
-    const fill = Math.max(12, Math.round((1 - stress) * maxW));
 
-    // Base track groove (matches visual plan board Option B)
-    this.inkBarSvg.appendChild(
-      rc.line(2, 8, maxW, 8, {
-        stroke: 'rgba(255,255,255,0.18)',
-        strokeWidth: 4,
-        roughness: 0.4,
-      })
-    );
+    const maxW = 160;
+    const midY = 8;
+    const fill = Math.max(16, Math.round((1 - stress) * maxW));
+    const inkColor = stress > 0.65 ? '#c73a46' : '#dfd7c8';
 
-    // Build authentic jagged hand-scribbled zigzag points along the active length
-    const pts: Array<[number, number]> = [];
-    const step = 4;
-    const amp = 1.6 + stress * 1.4;
-    for (let x = 2; x <= fill; x += step) {
-      const zig = Math.sin(x * 0.45) * amp;
-      pts.push([x, 8 + zig]);
-    }
-    if (pts.length >= 2) {
-      this.inkBarSvg.appendChild(
-        rc.linearPath(pts, {
-          stroke: stress > 0.65 ? '#b93440' : '#dad4c8',
-          strokeWidth: 2.8,
-          roughness: 0.9,
-          bowing: 0.4,
-        })
-      );
-    }
+    // 1. Crisp dark flat base track matching design plan Option B
+    const track = document.createElementNS(svgNS, 'rect');
+    track.setAttribute('x', '0');
+    track.setAttribute('y', String(midY - 1.5));
+    track.setAttribute('width', String(maxW));
+    track.setAttribute('height', '3');
+    track.setAttribute('fill', 'rgba(255, 255, 255, 0.22)');
+    this.inkBarSvg.appendChild(track);
+
+    // 2. Solid core ink fill bar along active composure length
+    const core = document.createElementNS(svgNS, 'rect');
+    core.setAttribute('x', '0');
+    core.setAttribute('y', String(midY - 1.2));
+    core.setAttribute('width', String(fill));
+    core.setAttribute('height', '2.4');
+    core.setAttribute('fill', inkColor);
+    this.inkBarSvg.appendChild(core);
+
+    // Deterministic hash for irregular sharp scratch spikes (never smooth sine waves)
+    const hash01 = (n: number): number => {
+      const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+      return s - Math.floor(s);
+    };
+
+    // 3. Sharp angular primary + secondary jagged ink needle scratches (miter joins)
+    const buildScratch = (seedOffset: number, strokeW: number, opacity: number, ampScale: number) => {
+      const points: string[] = [];
+      let x = 0;
+      let idx = 0;
+      const baseAmp = (2.1 + stress * 2.5) * ampScale;
+      while (x <= fill) {
+        const sign = idx % 2 === 0 ? -1 : 1;
+        const jitterAmp = (0.35 + hash01(idx + seedOffset) * 0.85) * baseAmp;
+        const y = midY + sign * jitterAmp;
+        points.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+        x += 1.6 + hash01(idx * 3 + seedOffset) * 2.1;
+        idx++;
+      }
+      const poly = document.createElementNS(svgNS, 'polyline');
+      poly.setAttribute('points', points.join(' '));
+      poly.setAttribute('fill', 'none');
+      poly.setAttribute('stroke', inkColor);
+      poly.setAttribute('stroke-width', String(strokeW));
+      poly.setAttribute('stroke-linejoin', 'miter');
+      poly.setAttribute('stroke-linecap', 'butt');
+      poly.setAttribute('opacity', String(opacity));
+      this.inkBarSvg.appendChild(poly);
+    };
+
+    buildScratch(17, 1.35, 0.96, 1.0);
+    buildScratch(91, 0.95, 0.72, 1.28);
 
     // Subtle hairline portrait fracture when composure is critically low
     this.fractureSvg.innerHTML = '';
