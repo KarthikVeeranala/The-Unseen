@@ -61,8 +61,8 @@ export class StoryModals {
           <img class="dial-needle-asset" id="dial-needle" src="/assets/ui/ui_radio_needle.png" alt="" draggable="false" />
         </div>
         <div class="dial-footer">
-          <span>HOLD &amp; DRAG POINTER (OR [A / D]) • TARGET: 87.3 MHz</span>
-          <button class="action-btn" id="btn-dial-close">Close [ESC]</button>
+          <span>DRAG POINTER, SCROLL WHEEL, OR [A / D] • TARGET: 87.3 MHz</span>
+          <button class="action-btn" id="btn-dial-close">Close [E / ESC]</button>
         </div>
       </div>
     `;
@@ -121,23 +121,34 @@ export class StoryModals {
       }
     });
 
+    this.dialEl.addEventListener('wheel', (e) => {
+      if (this.activeModal !== 'dial') return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.1 : -0.1;
+      const next = Math.max(84.0, Math.min(92.0, Math.round((this.currentFreq + delta) * 10) / 10));
+      this.applyFrequency(next);
+    }, { passive: false });
+
     window.addEventListener('keydown', (e) => {
       if (this.activeModal === 'sheet') {
         if (e.code === 'Escape' || e.code === 'KeyE') {
           e.preventDefault();
           e.stopPropagation();
+          e.stopImmediatePropagation();
           this.closeSheet();
         }
       } else if (this.activeModal === 'brief') {
-        if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') {
+        if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape' || e.code === 'KeyE') {
           e.preventDefault();
           e.stopPropagation();
+          e.stopImmediatePropagation();
           this.closeBrief();
         }
       } else if (this.activeModal === 'dial') {
-        if (e.code === 'Escape') {
+        if (e.code === 'Escape' || e.code === 'KeyE') {
           e.preventDefault();
           e.stopPropagation();
+          e.stopImmediatePropagation();
           this.closeDial();
         } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
           e.preventDefault();
@@ -149,7 +160,7 @@ export class StoryModals {
           this.applyFrequency(next);
         }
       }
-    });
+    }, { capture: true });
   }
 
   private updateFreqFromClientX(clientX: number): void {
@@ -177,7 +188,7 @@ export class StoryModals {
     this.closeBrief();
   }
 
-  public openItemBriefOnce(item: 'radio' | 'fork' | 'bindingPaper'): Promise<void> {
+  public openItemBriefOnce(item: 'radio' | 'fork' | 'bindingPaper' | 'crimsonSeal'): Promise<void> {
     if (this.shownBriefs.has(item)) return Promise.resolve();
     this.shownBriefs.add(item);
 
@@ -195,10 +206,16 @@ export class StoryModals {
         controls: 'LEFT-CLICK to strike • [R] to switch Band 1 / Band 2 (once unlocked).',
       },
       bindingPaper: {
-        title: 'BINDING PAPER',
+        title: 'BINDING PAPERS (×3)',
         icon: '/assets/ui/icon_binding_paper.png',
-        desc: 'Ritual seal sheet used to bind THE UNMARKED once its chest Core is split open.',
-        controls: 'Stun THE UNMARKED with Band 2 Fork, then LEFT-CLICK (or [E]) while equipped.',
+        desc: 'Three ritual seal sheets. Stun THE UNMARKED with the Resonance Fork, then place all 3 Binding Papers around it to lock it down and manifest the Crimson Seal.',
+        controls: 'Stun THE UNMARKED with Fork, then LEFT-CLICK (or [E]) while equipped (3/3).',
+      },
+      crimsonSeal: {
+        title: 'CRIMSON RITUAL SEAL',
+        icon: '/assets/textures/crimson_seal.jpg',
+        desc: 'THE UNMARKED is locked down! This final Crimson Seal completes the exorcism and shatters the entity forever.',
+        controls: 'LEFT-CLICK (or [E]) on the bound entity while equipped to exorcise it.',
       },
     };
 
@@ -274,6 +291,22 @@ export class StoryModals {
         if (!isStillValid()) finish();
         else finish();
       }, 6900));
+    });
+  }
+
+  public playSurvivalBriefingCard(): Promise<void> {
+    (this.briefEl.querySelector('#brief-title') as HTMLElement).textContent = 'WING B — EXORCISM PROTOCOL';
+    (this.briefEl.querySelector('#brief-icon') as HTMLImageElement).src = '/assets/textures/crimson_seal.jpg';
+    (this.briefEl.querySelector('#brief-desc') as HTMLElement).textContent =
+      'To survive Wing B and banish THE UNMARKED: (1) Find the RESONANCE FORK to stun the entity, (2) Place 3 BINDING PAPERS around it while stunned to lock it down, and (3) Manifest & apply the CRIMSON SEAL to destroy it.';
+    (this.briefEl.querySelector('#brief-controls') as HTMLElement).textContent =
+      '[TAB] Switch GUY / GIRL  •  Hold [C] Item Wheel  •  [LMB] Use Equipped Item';
+
+    this.activeModal = 'brief';
+    this.audio.playPaperSfx();
+    this.briefEl.classList.remove('hidden');
+    return new Promise<void>((resolve) => {
+      this.onBriefClosedCb = resolve;
     });
   }
 

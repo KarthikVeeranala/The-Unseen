@@ -10,6 +10,7 @@ import { DominoProtocol } from '../systems/DominoProtocol';
 import { RadioSystem } from '../systems/RadioSystem';
 import { ResonanceFork } from '../systems/ResonanceFork';
 import { DifficultyMode, StoryPhase } from '../types/game';
+import { JumpscareOverlay } from '../ui/JumpscareOverlay';
 import { PsycheHud } from '../ui/PsycheHud';
 import { StoryModals } from '../ui/StoryModals';
 
@@ -35,12 +36,24 @@ export class FirstContactDirector {
   private key203PickedUp = false;
   private lockerPaperRevealed = false;
   private bindingPaperPickedUp = false;
+  private bindingPaperCount = 0;
+  private placedPapersOnCurse = 0;
+  private crimsonSealCount = 0;
+  private jumpscareCount = 0;
   private bindingPaperProp: THREE.Mesh | null = null;
   private sealsBrokenCount = 0;
   private interactLocked = false;
   private paused = false;
   private ambientScareTimer = 16;
   private runToken = 0;
+
+  public getBindingPaperCount(): number {
+    return this.bindingPaperCount;
+  }
+
+  public isOverlayOpen(): boolean {
+    return this.jumpscare.isOpen();
+  }
 
   public setPaused(paused: boolean): void {
     this.paused = paused;
@@ -55,6 +68,11 @@ export class FirstContactDirector {
     this.characters.cameraOverride = null;
     this.companion.frozen = false;
     this.endingEl.classList.add('hidden');
+    this.jumpscare.hideGameOver();
+    this.getEnv()?.atmosphere.setBlackout(false);
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.setHex(0x07090e);
+    }
     this.hud.setCinematicBars(false);
     this.hud.setWaypoint(0, 0, '', 0, false);
     this.hud.setInteractPrompt(null);
@@ -178,7 +196,7 @@ export class FirstContactDirector {
   private stage2Seals: StageMarker[] = [];
   private stageGroup = new THREE.Group();
   private endingEl: HTMLDivElement;
-
+  private jumpscare: JumpscareOverlay;
   private fadeEl: HTMLDivElement;
 
   public constructor(
@@ -201,6 +219,7 @@ export class FirstContactDirector {
     this.fadeEl = document.createElement('div');
     this.fadeEl.className = 'scene-fade-overlay hidden';
     document.body.appendChild(this.fadeEl);
+    this.jumpscare = new JumpscareOverlay(document.body);
 
     this.stageGroup.name = 'Phase5_Stage_Markers';
     this.scene.add(this.stageGroup);
@@ -210,8 +229,8 @@ export class FirstContactDirector {
     this.endingEl.innerHTML = `
       <div class="ending-card">
         <span class="ending-kicker">ACT I COMPLETE // THE UNSEEN: FIRST CONTACT</span>
-        <h2 class="ending-title">THE BELL NEVER RANG</h2>
-        <p class="ending-sub">THE UNMARKED was bound—for now. Yet the collar frequency still hums across Wing B, and Row Three remains empty.</p>
+        <h2 class="ending-title">TO BE CONTINUED...</h2>
+        <p class="ending-sub">THE UNMARKED was bound and shattered—for now. Yet the collar frequency still hums across Wing B, and Row Three remains empty.</p>
         <button class="action-btn" id="btn-ending-title">Return to Title Menu</button>
       </div>
     `;
@@ -239,8 +258,17 @@ export class FirstContactDirector {
     this.key203PickedUp = false;
     this.lockerPaperRevealed = false;
     this.bindingPaperPickedUp = false;
+    this.bindingPaperCount = 0;
+    this.placedPapersOnCurse = 0;
+    this.crimsonSealCount = 0;
+    this.jumpscareCount = 0;
     this.sealsBrokenCount = 0;
-    this.hud.setSealProgress(0, 3);
+    this.hud.setSealProgress(0, 1);
+    this.jumpscare.hideGameOver();
+    this.getEnv()?.atmosphere.setBlackout(false);
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.setHex(0x07090e);
+    }
     this.interactLocked = true;
     this.characters.inputLocked = true;
     this.characters.cameraOverride = null;
@@ -291,7 +319,7 @@ export class FirstContactDirector {
     guy.yaw = -0.72;
     guy.root.rotation.y = guy.yaw;
     guy.flashlightEnabled = false;
-    guy.inventory = { flashlight: false, radio: false, fork: false, key203: false, bindingPaper: false };
+    guy.inventory = { flashlight: false, radio: false, fork: false, key203: false, bindingPaper: false, crimsonSeal: false };
     this.characters.setEquippedHandItem(guy, 'none');
     guy.composure = 0.88;
 
@@ -301,7 +329,7 @@ export class FirstContactDirector {
     girl.root.rotation.y = girl.yaw;
     girl.flashlightEnabled = false;
     girl.root.visible = false;
-    girl.inventory = { flashlight: true, radio: false, fork: false, key203: false, bindingPaper: false };
+    girl.inventory = { flashlight: true, radio: false, fork: false, key203: false, bindingPaper: false, crimsonSeal: false };
     this.characters.setEquippedHandItem(girl, 'none');
     girl.composure = 0.94;
 
@@ -316,8 +344,10 @@ export class FirstContactDirector {
     this.hud.setVisible(false);
     this.hud.setInteractPrompt(null);
 
-    // Story Prologue black screen before waking in Room 101
+    // Story Prologue black screen + Survival Briefing before waking in Room 101
     await this.modals.playPrologueCard(() => token === this.runToken);
+    if (token !== this.runToken) return;
+    await this.modals.playSurvivalBriefingCard();
     if (token !== this.runToken) return;
 
     this.hud.setVisible(true);
@@ -520,6 +550,7 @@ export class FirstContactDirector {
       } else if (this.lockerPaperRevealed && this.bindingPaperProp?.visible) {
         if (isAimedAt(this.bindingPaperProp.position, 1.85, 0.86)) {
           this.bindingPaperPickedUp = true;
+          this.bindingPaperCount = 3;
           this.bindingPaperProp.visible = false;
           this.characters.playOneShot(active, 'Interact', 0.75);
           this.audio.playPaperSfx();
@@ -527,7 +558,7 @@ export class FirstContactDirector {
           if (actors) {
             actors.guy.inventory.bindingPaper = true;
             actors.girl.inventory.bindingPaper = true;
-            this.hud.setInventory(actors.guy.inventory);
+            this.hud.setInventory(actors.guy.inventory, this.bindingPaperCount);
           }
           void this.modals.openItemBriefOnce('bindingPaper');
           return true;
@@ -543,9 +574,13 @@ export class FirstContactDirector {
       }
     }
 
-    // Final Encounter: [E] also flashes Binding Paper when Curse Core is EXPOSED
-    if (this.phase === 'CURSE_ENCOUNTER' && this.curseAI.state === 'EXPOSED') {
-      if (await this.onUseBindingPaper()) return true;
+    // Final Encounter: [E] applies Crimson Seal (if bound) or places Binding Paper (if stunned/exposed)
+    if (this.phase === 'CURSE_ENCOUNTER') {
+      if (this.curseAI.boundLocked && this.crimsonSealCount > 0) {
+        if (await this.onUseCrimsonSeal()) return true;
+      } else if (this.curseAI.state === 'EXPOSED' || this.curseAI.state === 'STUNNED') {
+        if (await this.onUseBindingPaper()) return true;
+      }
     }
 
     // Door interactions (strict reticle aim & reduced distance)
@@ -656,8 +691,8 @@ export class FirstContactDirector {
 
       this.hud.setCharacter('guy');
       this.hud.setComposure(actors.guy.composure);
-      this.hud.setInventory(actors.guy.inventory);
-      this.hud.setSwitchStatus('guy', 2.5, true);
+      this.hud.setInventory(actors.guy.inventory, this.bindingPaperCount);
+      this.hud.setSwitchStatus('guy', 0.25, true);
       this.hud.setObjective(
         'Exit Room 101 through Room 101 South Door',
         'someone is moving near the lockers'
@@ -733,10 +768,10 @@ export class FirstContactDirector {
         this.audio.playDoorRattle();
         this.hud.setSwitchStatus('girl', 0, true);
         this.hud.setObjective(
-          '[TAB] Switch Unlocked — Check Room 101',
-          'a metal latch rattled down the hall'
+          'Switch between GUY and GIRL to solve puzzles — Switch now!',
+          'both characters see different horrors in Wing B'
         );
-        this.hud.setActionHint('PRESS [TAB] TO SWITCH TO GUY IN ROOM 101');
+        this.hud.setActionHint('TUTORIAL: PRESS [TAB] TO SWITCH TO GUY IN ROOM 101');
       }
     }
 
@@ -767,13 +802,41 @@ export class FirstContactDirector {
     // Phase 5 systems: ResonanceFork cooldown, DominoProtocol timers, CurseAI, & Stage progression
     this.fork.update(dt);
     this.domino.update(dt, this.perspectives, this.getCamera());
+
+    const inHallway =
+      active.position.x > -3.8 &&
+      active.position.x < 3.8 &&
+      active.position.z > -9.5 &&
+      active.position.z < 9.5;
+    if (this.jumpscareCount >= 1 && inHallway) {
+      this.curseAI.setLurkOnly(false);
+    }
+
     this.curseAI.update(
       dt,
       env.curseActor,
       this.characters,
       this.collision,
       this.audio,
-      (newComposure) => this.hud.setComposure(newComposure),
+      (newComposure, isMeleeStrike) => {
+        this.hud.setComposure(newComposure);
+        if (newComposure <= 0) {
+          this.triggerGameOver('Your composure collapsed to 0%.');
+          return;
+        }
+        if (isMeleeStrike) {
+          this.jumpscareCount += 1;
+          if (this.jumpscareCount >= 3) {
+            this.triggerGameOver('You suffered 3 Curse jumpscares in Wing B.');
+            return;
+          }
+          void this.jumpscare.triggerMashSequence(() => this.audio.playJumpscareShriek()).then((brokeFree) => {
+            if (!brokeFree) {
+              this.triggerGameOver('Failed to break free from THE UNMARKED.');
+            }
+          });
+        }
+      },
       (amt) => this.onTriggerJolt?.(amt),
       this.getDifficulty()
     );
@@ -868,6 +931,10 @@ export class FirstContactDirector {
         target = env.attendanceRegister.position;
         label = 'Attendance Register';
       }
+    } else if (this.forkPickedUp && !this.bindingPaperPickedUp && env.lockers[1]) {
+      const lp = env.lockers[1].position;
+      target = new THREE.Vector3(lp.x, lp.y + 1.1, lp.z);
+      label = 'Hallway Locker #2 (Binding Papers)';
     } else if (this.phase === 'STORAGE_FORK_DISCOVERY' && !this.forkPickedUp && env.resonanceFork) {
       target = env.resonanceFork.position;
       label = 'Storage Resonance Fork';
@@ -886,6 +953,9 @@ export class FirstContactDirector {
         target = nextSeal.pos;
         label = 'Crimson Seal (Room 102)';
       }
+    } else if (this.phase === 'CURSE_ENCOUNTER') {
+      target = this.curseAI.position;
+      label = this.curseAI.boundLocked ? 'THE UNMARKED (BOUND)' : 'THE UNMARKED';
     }
 
     if (!target) {
@@ -1404,9 +1474,13 @@ export class FirstContactDirector {
     await this.waitMs(850);
     if (token !== this.runToken) return;
 
-    // TOTAL BLACKOUT SCARE: cut all room lights to 0 & silence ambient cues, leaving ONLY loud phantom footsteps!
+    // TOTAL BLACKOUT SCARE: cut ALL room lights + red flickering lights to 0, leaving ONLY the player's Torch!
     this.domino.blackoutLocked = true;
     this.ambientScareTimer = 24;
+    env.atmosphere.setBlackout(true);
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.setHex(0x010102);
+    }
     for (const pt of env.roomLights) {
       pt.intensity = 0;
     }
@@ -1416,26 +1490,37 @@ export class FirstContactDirector {
     await this.waitMs(1750);
     if (token !== this.runToken) return;
 
-    this.audio.playSfx('/assets/audio/oga_horror_horror_sfx/horror_effect2.wav', 0.55, 0.9);
-    this.onTriggerJolt?.(0.92);
-    active.composure = Math.max(0.22, active.composure - 0.16);
-    this.hud.setComposure(active.composure);
-
-    await this.waitMs(950);
-    if (token !== this.runToken) return;
-
     this.phase = 'STAGE1_ECHO_HUNT';
     this.saveCheckpoint();
-    this.hud.setObjective(
-      'Search Hallway Lockers for Binding Paper, then follow 3 Echoes as GUY',
-      'keep the blackout steady — listen for the echoes'
-    );
-    this.hud.setActionHint('[C] HAND WHEEL • [LMB] USE EQUIPPED ITEM • [E] LOCKER / PICKUP');
     await this.audio.playVoice(
       '/assets/audio/voices/bark_girl_blackout.wav',
       'GIRL',
       "Light's dead. Shut up and back away from the door—it's right outside!"
     );
+    if (token !== this.runToken) return;
+
+    // Dead flashlight -> pitch black -> sudden animated Curse Closeup Jumpscare + Mash-to-Escape!
+    const wasEnabled = active.flashlightEnabled;
+    active.flashlightEnabled = false;
+    active.flashlightSpot.intensity = 0;
+    this.audio.playFlashlightClick();
+    await this.waitMs(650);
+    if (token !== this.runToken) return;
+
+    this.jumpscareCount = 1;
+    const brokeFree = await this.jumpscare.triggerMashSequence(() => this.audio.playJumpscareShriek());
+    if (token !== this.runToken) return;
+    if (!brokeFree) {
+      this.triggerGameOver('Failed to break free in the blackout.');
+      return;
+    }
+
+    active.flashlightEnabled = wasEnabled;
+    this.hud.setObjective(
+      'Search Hallway Locker #2 for Binding Papers (×3), then follow 3 Echoes as GUY',
+      'your flashlight is your only light in the blackout'
+    );
+    this.hud.setActionHint('[C] HAND WHEEL • [LMB] USE EQUIPPED ITEM • [E] LOCKER / PICKUP');
   }
 
   public onToggleForkBand(): void {
@@ -1515,20 +1600,77 @@ export class FirstContactDirector {
   public async onUseBindingPaper(): Promise<boolean> {
     if (this.phase !== 'CURSE_ENCOUNTER') return false;
     const active = this.characters.getActive();
+    const actors = this.characters.actors;
     const env = this.getEnv();
-    if (!active || !env || !active.inventory.bindingPaper) return false;
-    if (this.curseAI.state !== 'EXPOSED' || active.position.distanceTo(this.curseAI.position) > 5.0) {
+    if (!active || !actors || !env || this.bindingPaperCount <= 0) return false;
+    if (
+      (this.curseAI.state !== 'EXPOSED' && this.curseAI.state !== 'STUNNED') ||
+      active.position.distanceTo(this.curseAI.position) > 5.2
+    ) {
+      return false;
+    }
+
+    this.bindingPaperCount = Math.max(0, this.bindingPaperCount - 1);
+    this.placedPapersOnCurse += 1;
+    this.characters.playOneShot(active, 'Bind', 0.85, 1.0);
+    this.audio.playPaperSfx();
+    this.onTriggerJolt?.(0.65);
+
+    if (this.bindingPaperCount <= 0) {
+      actors.guy.inventory.bindingPaper = false;
+      actors.girl.inventory.bindingPaper = false;
+    }
+    this.hud.setInventory(active.inventory, this.bindingPaperCount);
+
+    if (this.placedPapersOnCurse < 3) {
+      this.hud.setObjective(
+        `Lock down THE UNMARKED: Place Binding Papers while stunned (${this.placedPapersOnCurse}/3)`,
+        'stun with Resonance Fork [LMB], then place remaining Binding Papers'
+      );
+      return true;
+    }
+
+    // 3/3 Binding Papers placed -> Lock THE UNMARKED in place & manifest 1 Crimson Seal!
+    this.curseAI.setBoundLocked(env.curseActor, true);
+    this.crimsonSealCount = 1;
+    actors.guy.inventory.crimsonSeal = true;
+    actors.girl.inventory.crimsonSeal = true;
+    this.hud.setInventory(active.inventory, this.bindingPaperCount);
+    this.hud.setSealProgress(1, 1);
+    this.characters.setEquippedHandItem(active, 'crimsonSeal');
+    void this.modals.openItemBriefOnce('crimsonSeal');
+    this.hud.setObjective(
+      'THE UNMARKED IS BOUND — Use Crimson Seal [LMB / E] to destroy it!',
+      'equip Crimson Seal and strike the bound entity'
+    );
+    this.hud.setActionHint('[LMB / E] APPLY CRIMSON SEAL TO EXORCISE THE UNMARKED');
+    return true;
+  }
+
+  public async onUseCrimsonSeal(): Promise<boolean> {
+    if (this.phase !== 'CURSE_ENCOUNTER') return false;
+    const active = this.characters.getActive();
+    const actors = this.characters.actors;
+    const env = this.getEnv();
+    if (!active || !actors || !env || this.crimsonSealCount <= 0) return false;
+    if (!this.curseAI.boundLocked || active.position.distanceTo(this.curseAI.position) > 5.5) {
       return false;
     }
 
     const token = this.runToken;
+    this.crimsonSealCount = 0;
+    actors.guy.inventory.crimsonSeal = false;
+    actors.girl.inventory.crimsonSeal = false;
+    this.hud.setInventory(active.inventory, this.bindingPaperCount);
+    this.hud.setSealProgress(0, 1);
+
     this.phase = 'ENDING_TRANSMISSION';
     this.characters.playOneShot(active, 'Bind', 1.1, 1.0);
     this.audio.playPaperSfx();
     this.onTriggerJolt?.(0.95);
     this.curseAI.kill(env.curseActor);
 
-    await this.waitMs(1400);
+    await this.waitMs(1500);
     if (token !== this.runToken) return true;
 
     await this.audio.playVoice(
@@ -1543,7 +1685,7 @@ export class FirstContactDirector {
 
     await this.audio.playVoice(
       '/assets/audio/radio_ending_tx.wav',
-      'ANTAGONIST',
+      'UNKNOWN',
       'You silenced one echo... yet both collars are still ticking. Welcome to Wing B.'
     );
     if (token !== this.runToken) return true;
@@ -1552,6 +1694,25 @@ export class FirstContactDirector {
     this.hud.setVisible(false);
     this.endingEl.classList.remove('hidden');
     return true;
+  }
+
+  private triggerGameOver(reason: string): void {
+    if (this.phase === 'TITLE' || this.phase === 'COMPLETE' || this.jumpscare.isOpen()) return;
+    this.paused = true;
+    this.characters.inputLocked = true;
+    this.jumpscare.showGameOver(
+      reason,
+      () => {
+        this.paused = false;
+        this.characters.inputLocked = false;
+        if (!this.continueFromSave()) {
+          void this.beginStory();
+        }
+      },
+      () => {
+        this.onReturnToTitle?.();
+      }
+    );
   }
 
   private buildStageMarkers(): void {
@@ -1706,10 +1867,10 @@ export class FirstContactDirector {
     this.curseAI.spawnStalker(env.curseActor, new THREE.Vector3(2.8, 0, 0.4), true);
     this.onTriggerJolt?.(0.85);
     this.hud.setObjective(
-      'EXORCISE THE UNMARKED: Band 2 Fork [F] near it -> Flash Binding Paper [B / E]!',
-      'dodge with [SPACE] and strike when it lunges'
+      'EXORCISE THE UNMARKED: Stun with Fork [LMB] -> Place 3 Binding Papers (0/3) -> Crimson Seal!',
+      'dodge with [SPACE] and stun it when it lunges'
     );
-    this.hud.setActionHint('[F] STUN (BAND 2) • [B / E] FLASH BINDING PAPER • [SPACE] DODGE');
+    this.hud.setActionHint('[C] EQUIP FORK/PAPER • [LMB] STUN / PLACE PAPER • [SPACE] DODGE');
     void this.audio.playVoice(
       '/assets/audio/voices/bark_girl_seal_strain.wav',
       'GIRL',

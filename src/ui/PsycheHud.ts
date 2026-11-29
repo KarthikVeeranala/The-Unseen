@@ -328,7 +328,10 @@ export class PsycheHud {
     return this.currentStress;
   }
 
-  public setInventory(inv: { radio: boolean; fork: boolean; bindingPaper: boolean }): void {
+  public setInventory(
+    inv: { radio: boolean; fork: boolean; bindingPaper: boolean; crimsonSeal?: boolean },
+    paperCount?: number
+  ): void {
     const r = this.container.querySelector('#slot-radio');
     const f = this.container.querySelector('#slot-fork');
     const s = this.container.querySelector('#slot-seal');
@@ -340,7 +343,7 @@ export class PsycheHud {
     const cp = this.container.querySelector('#count-paper');
     if (cr) cr.textContent = inv.radio ? '1' : '0';
     if (cf) cf.textContent = inv.fork ? '1' : '0';
-    if (cp) cp.textContent = inv.bindingPaper ? '1' : '0';
+    if (cp) cp.textContent = String(paperCount ?? (inv.bindingPaper ? 1 : 0));
   }
 
   public setSealProgress(broken: number, total = 3): void {

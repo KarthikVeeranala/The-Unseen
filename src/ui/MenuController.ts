@@ -120,8 +120,8 @@ export class MenuController {
             </button>
           </nav>
 
-          <div class="title-sound-cue" id="title-sound-cue">
-            ${iconSvg(Volume2)}<span>Click anywhere on screen to wake title audio</span>
+          <div class="title-sound-cue unlocked" id="title-sound-cue">
+            ${iconSvg(Volume2)}<span></span>
           </div>
         </div>
 

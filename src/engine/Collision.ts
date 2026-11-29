@@ -26,7 +26,8 @@ export class CollisionWorld {
     pos: THREE.Vector3,
     desiredX: number,
     desiredZ: number,
-    radius = 0.34
+    radius = 0.34,
+    wallsOnly = false
   ): void {
     let x = desiredX;
     let z = desiredZ;
@@ -34,6 +35,7 @@ export class CollisionWorld {
     for (let pass = 0; pass < 2; pass++) {
       for (const box of this.colliders) {
         if (!box.active) continue;
+        if (wallsOnly && !box.id.toLowerCase().includes('wall')) continue;
         const closestX = Math.max(box.minX, Math.min(x, box.maxX));
         const closestZ = Math.max(box.minZ, Math.min(z, box.maxZ));
         const dx = x - closestX;

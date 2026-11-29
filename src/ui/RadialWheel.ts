@@ -10,10 +10,11 @@ interface WheelSlice {
 
 const SLICES: WheelSlice[] = [
   { id: 'none', label: 'Empty Hands', iconUrl: '/assets/ui/icon_hands.jpg', angleDeg: -90 },
-  { id: 'flashlight', label: 'Flashlight', iconUrl: '/assets/ui/icon_torch.jpg', angleDeg: -18 },
-  { id: 'radio', label: 'Radio', iconUrl: '/assets/ui/icon_radio.png', angleDeg: 54 },
-  { id: 'fork', label: 'Resonance Fork', iconUrl: '/assets/ui/icon_fork.png', angleDeg: 126 },
-  { id: 'bindingPaper', label: 'Binding Paper', iconUrl: '/assets/ui/icon_binding_paper.png', angleDeg: 198 },
+  { id: 'flashlight', label: 'Flashlight', iconUrl: '/assets/ui/icon_torch.jpg', angleDeg: -30 },
+  { id: 'radio', label: 'Radio', iconUrl: '/assets/ui/icon_radio.png', angleDeg: 30 },
+  { id: 'fork', label: 'Resonance Fork', iconUrl: '/assets/ui/icon_fork.png', angleDeg: 90 },
+  { id: 'bindingPaper', label: 'Binding Paper', iconUrl: '/assets/ui/icon_binding_paper.png', angleDeg: 150 },
+  { id: 'crimsonSeal', label: 'Crimson Seal', iconUrl: '/assets/textures/crimson_seal.jpg', angleDeg: 210 },
 ];
 
 export class RadialWheel {
@@ -32,6 +33,7 @@ export class RadialWheel {
     fork: false,
     key203: false,
     bindingPaper: false,
+    crimsonSeal: false,
   };
 
   public constructor(root: HTMLElement) {

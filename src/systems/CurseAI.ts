@@ -11,6 +11,8 @@ export type CurseState = 'DORMANT' | 'STALKING' | 'HUNTING' | 'STUNNED' | 'EXPOS
 export class CurseAI {
   public state: CurseState = 'DORMANT';
   public position = new THREE.Vector3(-2.95, 0, -1.7);
+  public lurkOnly = true;
+  public boundLocked = false;
   private stateTimer = 0;
   private attackCooldown = 0;
   private barkCooldown = 0;
@@ -21,6 +23,8 @@ export class CurseAI {
 
   public reset(actor: CurseActor | null): void {
     this.state = 'DORMANT';
+    this.lurkOnly = true;
+    this.boundLocked = false;
     this.stateTimer = 0;
     this.attackCooldown = 0;
     this.barkCooldown = 0;
@@ -80,8 +84,22 @@ export class CurseAI {
     this.playActorClip(actor, 'death');
   }
 
+  public setLurkOnly(v: boolean): void {
+    this.lurkOnly = v;
+  }
+
+  public setBoundLocked(actor: CurseActor | null, v: boolean): void {
+    this.boundLocked = v;
+    if (v && actor) {
+      this.state = 'EXPOSED';
+      this.stateTimer = 999;
+      this.ensureCoreLight(actor);
+      this.playActorClip(actor, 'exposed');
+    }
+  }
+
   public isActiveThreat(): boolean {
-    return this.state === 'STALKING' || this.state === 'HUNTING';
+    return !this.lurkOnly && !this.boundLocked && (this.state === 'STALKING' || this.state === 'HUNTING');
   }
 
   public update(
@@ -90,7 +108,7 @@ export class CurseAI {
     characters: CharacterController,
     collision: CollisionWorld,
     audio: AudioManager,
-    onPlayerHurt: (newComposure: number) => void,
+    onPlayerHurt: (newComposure: number, isMeleeStrike: boolean) => void,
     onTriggerJolt: (amt: number) => void,
     difficulty: DifficultyMode = 'cold_sweat'
   ): void {
@@ -104,6 +122,14 @@ export class CurseAI {
     if (this.barkCooldown > 0) this.barkCooldown = Math.max(0, this.barkCooldown - dt);
 
     if (this.state === 'DEAD') {
+      return;
+    }
+
+    if (this.boundLocked) {
+      if (this.coreGlow) {
+        this.coreGlow.intensity = 2.8 + Math.sin(performance.now() * 0.015) * 0.9;
+      }
+      this.playActorClip(actor, 'exposed');
       return;
     }
 
@@ -127,10 +153,7 @@ export class CurseAI {
       }
     }
 
-    const target = this.state === 'HUNTING' && active.position.distanceTo(this.position) > 6.5
-      ? active.position
-      : active.position;
-
+    const target = active.position;
     const dx = target.x - this.position.x;
     const dz = target.z - this.position.z;
     const dist = Math.hypot(dx, dz);
@@ -138,25 +161,36 @@ export class CurseAI {
     const speedMult = difficulty === 'faint_pulse' ? 0.8 : difficulty === 'row_three' ? 1.25 : 1.0;
     const drainMult = difficulty === 'faint_pulse' ? 0.75 : difficulty === 'row_three' ? 1.3 : 1.0;
 
-    // Move toward player with obstacle-aware sliding
-    if (dist > 1.25) {
+    // Lurk-only standoff until player enters hallway & survives first jumpscare; phases through hallway benches (wallsOnly = true)
+    const minStandoff = this.lurkOnly ? 4.4 : 1.25;
+    if (dist > minStandoff) {
       const speed = (this.state === 'HUNTING' ? 2.72 : 1.78) * speedMult;
-      const step = Math.min(dist, speed * dt);
+      const step = Math.min(dist - minStandoff, speed * dt);
       const nx = this.position.x + (dx / dist) * step;
       const nz = this.position.z + (dz / dist) * step;
-      collision.resolveCircleMove(this.position, nx, nz, 0.42);
+      collision.resolveCircleMove(this.position, nx, nz, 0.42, true);
       actor.root.position.copy(this.position);
 
       const yaw = Math.atan2(dx, dz);
       actor.root.rotation.y = yaw;
       this.playActorClip(actor, 'stalk');
     } else {
+      const yaw = Math.atan2(dx, dz);
+      actor.root.rotation.y = yaw;
       this.playActorClip(actor, 'idle');
     }
 
-    // Proximity dread & non-repeating reactive barks
+    if (this.lurkOnly) {
+      return;
+    }
+
+    // Proximity dread & situational reactive barks
     if (dist < 7.2) {
-      active.composure = Math.max(0.08, active.composure - 0.032 * drainMult * dt);
+      active.composure = Math.max(0, active.composure - 0.032 * drainMult * dt);
+      if (active.composure <= 0) {
+        onPlayerHurt(0, false);
+        return;
+      }
       if (this.barkCooldown <= 0 && dist < 5.8) {
         this.barkCooldown = 9.5;
         if (!this.barks) this.barks = new BarkManager(audio);
@@ -166,13 +200,13 @@ export class CurseAI {
 
     // Melee strike with recovery window so player can dodge/stun
     if (dist < 1.65 && this.attackCooldown <= 0) {
-      this.attackCooldown = 3.2;
+      this.attackCooldown = 3.6;
       this.playActorClip(actor, 'attack');
       characters.playOneShot(active, 'Hurt', 0.85, 1.05);
       audio.playSfx('/assets/audio/oga_horror_horror_sfx/horror_effect2.wav', 0.62, 0.95);
       onTriggerJolt(0.88);
-      active.composure = Math.max(0.08, active.composure - 0.24);
-      onPlayerHurt(active.composure);
+      active.composure = Math.max(0, active.composure - 0.28);
+      onPlayerHurt(active.composure, true);
 
       if (!this.barks) this.barks = new BarkManager(audio);
       this.barks.play('hurt', active.id);

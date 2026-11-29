@@ -323,7 +323,7 @@ class GameMain {
           const dodged = this.characters.triggerDodge(this.keys, this.yaw);
           if (dodged) {
             const active = this.characters.getActive();
-            if (active && this.director.phase !== 'GUY_ROOM_EXPLORE' && this.director.phase !== 'GIRL_WAKE_RADIO') {
+            if (active && this.director.curseAI.isActiveThreat()) {
               this.barks.playDodgeBark(active.id);
             }
           }
@@ -357,6 +357,8 @@ class GameMain {
         void this.director.onForkStrike();
       } else if (active.equippedHandItem === 'bindingPaper' && active.inventory.bindingPaper) {
         void this.director.onUseBindingPaper();
+      } else if (active.equippedHandItem === 'crimsonSeal' && active.inventory.crimsonSeal) {
+        void this.director.onUseCrimsonSeal();
       }
     });
 
@@ -368,7 +370,7 @@ class GameMain {
         if (active) {
           this.characters.setEquippedHandItem(active, chosen);
           this.audio.playFlashlightClick();
-          if (chosen === 'radio' || chosen === 'fork' || chosen === 'bindingPaper') {
+          if (chosen === 'radio' || chosen === 'fork' || chosen === 'bindingPaper' || chosen === 'crimsonSeal') {
             void this.storyModals.openItemBriefOnce(chosen);
           }
         }
@@ -376,7 +378,7 @@ class GameMain {
     });
 
     canvas.addEventListener('click', () => {
-      if (this.inGame && !this.menu.isModalOpen() && !this.storyModals.isOpen() && !this.menu.isTitleVisible()) {
+      if (this.inGame && !this.menu.isModalOpen() && !this.storyModals.isOpen() && !this.director.isOverlayOpen() && !this.menu.isTitleVisible()) {
         try {
           Promise.resolve(canvas.requestPointerLock?.()).catch(() => {});
         } catch {
@@ -397,7 +399,7 @@ class GameMain {
     if (!this.director.tabSwitchUnlocked || this.switchCooldown > 0) return;
 
     if (this.director.phase === 'SWITCH_TO_GUY_UNLOCKED') {
-      this.switchCooldown = 2.5;
+      this.switchCooldown = 0.25;
       await this.director.handleTabSwitch();
       return;
     }
@@ -415,14 +417,14 @@ class GameMain {
       this.yaw = next.yaw;
       this.psycheHud.setCharacter(nextId);
       this.psycheHud.setComposure(next.composure);
-      this.psycheHud.setInventory(next.inventory);
+      this.psycheHud.setInventory(next.inventory, this.director.getBindingPaperCount());
     }
     this.director.onPerspectiveChanged();
     this.companion.resetLook();
     this.companion.notifyDialogueBeat(0.3);
-    this.switchCooldown = 2.5;
+    this.switchCooldown = 0.25;
     this.psycheHud.setSwitchStatus(nextId, this.switchCooldown, true);
-    if (this.director.phase !== 'HALLWAY_REUNION') {
+    if (this.director.curseAI.isActiveThreat()) {
       this.barks.play('swap', nextId);
     }
   }
@@ -571,6 +573,15 @@ class GameMain {
       paperMesh.position.set(0.02, 0.06, 0.05);
       paperMesh.rotation.set(-0.35, 0, 0.1);
       this.characters.registerHandProp(actor, 'bindingPaper', paperMesh);
+
+      const sealTex = new THREE.TextureLoader().load('/assets/textures/crimson_seal.jpg');
+      const sealMesh = new THREE.Mesh(
+        new THREE.CircleGeometry(0.1, 24),
+        new THREE.MeshBasicMaterial({ map: sealTex, side: THREE.DoubleSide })
+      );
+      sealMesh.position.set(0.02, 0.07, 0.05);
+      sealMesh.rotation.set(-0.35, 0, 0);
+      this.characters.registerHandProp(actor, 'crimsonSeal', sealMesh);
     }
   }
 }

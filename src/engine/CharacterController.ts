@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CollisionWorld } from './Collision';
 import { CharacterId } from '../types/game';
 
-export type HandItemId = 'none' | 'flashlight' | 'radio' | 'fork' | 'bindingPaper';
+export type HandItemId = 'none' | 'flashlight' | 'radio' | 'fork' | 'bindingPaper' | 'crimsonSeal';
 
 export interface InventoryState {
   flashlight: boolean;
@@ -11,6 +11,7 @@ export interface InventoryState {
   fork: boolean;
   key203: boolean;
   bindingPaper: boolean;
+  crimsonSeal: boolean;
 }
 
 export interface ActorRig {
@@ -183,6 +184,7 @@ export class CharacterController {
         fork: false,
         key203: false,
         bindingPaper: false,
+        crimsonSeal: false,
       },
       equippedHandItem: 'none',
       handProps: {},

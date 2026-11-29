@@ -231,7 +231,7 @@ export class AudioManager {
 
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.001, this.ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.38, this.ctx.currentTime + 0.9);
+      g.gain.exponentialRampToValueAtTime(0.24, this.ctx.currentTime + 0.9);
 
       src.connect(hp);
       hp.connect(lp);
@@ -251,7 +251,7 @@ export class AudioManager {
     harm.type = 'triangle';
     harm.frequency.value = 168;
     const dg = this.ctx.createGain();
-    dg.gain.value = 0.036;
+    dg.gain.value = 0.02;
     const hg = this.ctx.createGain();
     hg.gain.value = 0.35;
     osc.connect(dg);
@@ -642,7 +642,7 @@ export class AudioManager {
             st.buffer = stBuf;
             st.loop = true;
             const sg = this.ctx.createGain();
-            sg.gain.value = 0.095;
+            sg.gain.value = 0.05;
             st.connect(sg);
             sg.connect(this.voiceGain);
             st.start();
@@ -650,7 +650,7 @@ export class AudioManager {
           });
         } else if (speaker === 'ECHO') {
           const echoGain = this.ctx.createGain();
-          echoGain.gain.value = 1.55;
+          echoGain.gain.value = 1.85;
           src.connect(echoGain);
           echoGain.connect(this.voiceGain);
         } else {
@@ -669,5 +669,23 @@ export class AudioManager {
         this.activeVoiceTimer = window.setTimeout(finish, fallbackDurationMs);
       }
     });
+  }
+
+  public playJumpscareShriek(): void {
+    void this.playSfx('/assets/audio/oga_horror_horror_sfx/horror_effect2.wav', 1.0, 1.18);
+    void this.playSfx('/assets/audio/oga_horror_horror_sfx/horror_effect1.wav', 0.88, 1.32);
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(110, now);
+    osc.frequency.exponentialRampToValueAtTime(38, now + 0.55);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.45, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.68);
   }
 }

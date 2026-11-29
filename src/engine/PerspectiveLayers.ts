@@ -198,6 +198,10 @@ export class PerspectiveLayers {
     this.addDoorwayWatcher(new THREE.Vector3(-1.45, 0, -9.2)); // North end of corridor
     this.addDoorwayWatcher(new THREE.Vector3(1.55, 0, -1.6)); // Peeking past doorway recess
     this.addDoorwayWatcher(new THREE.Vector3(-3.35, 0, 5.2)); // Lurking beside far lockers
+    this.addDoorwayWatcher(new THREE.Vector3(-5.2, 0, -3.5)); // Room 101 rear corner
+    this.addDoorwayWatcher(new THREE.Vector3(4.8, 0, 3.8)); // Room 102 desk aisle
+    this.addDoorwayWatcher(new THREE.Vector3(0.4, 0, 1.8)); // Hallway center shadow
+    this.addDoorwayWatcher(new THREE.Vector3(-1.9, 0, 8.2)); // South corridor shadow
   }
 
   private addAshPresence(pos: THREE.Vector3, yaw: number, opacity: number): void {
@@ -464,17 +468,19 @@ export class PerspectiveLayers {
       m.update(dt);
     }
     if (this.currentId === 'guy' || this.transPerspective) {
-      // Pointing ash-souls orient toward GUY and fade into empty air when approached
-      for (const a of this.ashPresences) {
+      // Pointing ash-souls sway eerily, orient toward GUY, and fade into empty air when approached
+      this.ashPresences.forEach((a, idx) => {
         const dist = activePos.distanceTo(a.origin);
-        const fade = Math.max(0, Math.min(1, (dist - 2.1) / 2.2));
+        const fade = Math.max(0, Math.min(1, (dist - 1.7) / 1.9));
         a.group.visible = fade > 0.03;
-        a.group.position.y = Math.sin(elapsed * 1.4) * 0.018;
+        a.group.position.x = a.origin.x + Math.sin(elapsed * 0.72 + idx * 1.4) * 0.24;
+        a.group.position.z = a.origin.z + Math.cos(elapsed * 0.58 + idx * 1.1) * 0.16;
+        a.group.position.y = Math.sin(elapsed * 1.4 + idx) * 0.024;
         a.group.lookAt(activePos.x, 0, activePos.z);
-        a.mats.forEach((m, idx) => {
-          m.opacity = a.baseOpacities[idx] * fade;
+        a.mats.forEach((m, mIdx) => {
+          m.opacity = a.baseOpacities[mIdx] * fade;
         });
-      }
+      });
       if (this.ashDustPoints) {
         this.ashDustPoints.position.y = Math.sin(elapsed * 0.35) * 0.14;
       }
@@ -503,8 +509,8 @@ export class PerspectiveLayers {
         this.crtTex.needsUpdate = true;
       }
 
-      // Paranoia doorway shadows duck away the instant she catches them dead-on in her beam or approaches
-      for (const w of this.watchers) {
+      // Paranoia doorway shadows sway and pace creepily, ducking away only if rushed very close
+      this.watchers.forEach((w, idx) => {
         const toWatcher = new THREE.Vector3().subVectors(w.origin, activePos);
         const dist = toWatcher.length();
         let lookedDeadOn = false;
@@ -512,16 +518,19 @@ export class PerspectiveLayers {
           toWatcher.y = 0;
           toWatcher.normalize();
           const dot = toWatcher.x * camForward.x + toWatcher.z * camForward.z;
-          if (dot > 0.92 && dist < 11) lookedDeadOn = true;
+          if (dot > 0.96 && dist < 5.5) lookedDeadOn = true;
         }
-        if (dist < 4.6 || lookedDeadOn) {
-          w.dismissedUntil = elapsed + 7.5;
+        if (dist < 2.3 || lookedDeadOn) {
+          w.dismissedUntil = elapsed + 3.2;
         }
         w.mesh.visible = elapsed > w.dismissedUntil;
         if (w.mesh.visible) {
+          w.mesh.position.x = w.origin.x + Math.sin(elapsed * 0.95 + idx * 1.7) * 0.28;
+          w.mesh.position.z = w.origin.z + Math.cos(elapsed * 0.75 + idx * 1.3) * 0.2;
           w.mesh.lookAt(activePos.x, 0, activePos.z);
+          w.mesh.rotation.z = Math.sin(elapsed * 2.1 + idx) * 0.05;
         }
-      }
+      });
     }
   }
 }

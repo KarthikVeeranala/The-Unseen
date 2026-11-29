@@ -20,6 +20,11 @@ export class HorrorAtmosphere {
   private sharedGroup = new THREE.Group();
   private fixtures: FlickerFixture[] = [];
   private texLoader = new THREE.TextureLoader();
+  private blackoutActive = false;
+
+  public setBlackout(active: boolean): void {
+    this.blackoutActive = active;
+  }
 
   public constructor(scene: THREE.Scene) {
     this.sharedGroup.name = 'Shared_Horror_Atmosphere';
@@ -372,6 +377,14 @@ export class HorrorAtmosphere {
 
   public update(elapsed: number): void {
     for (const f of this.fixtures) {
+      if (this.blackoutActive) {
+        f.light.intensity = 0;
+        f.coneMat.uniforms.uOpacity.value = 0;
+        f.barMat.color.setRGB(0, 0, 0);
+        if (f.sparkMat) f.sparkMat.opacity = 0;
+        continue;
+      }
+
       // Rapid erratic electrical flicker & frequent short-circuit dips
       const wave =
         0.58 +
