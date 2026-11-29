@@ -221,6 +221,7 @@ class GameBootstrapPhase1 {
 
     if (this.env) {
       this.env.mixer.update(dt);
+      this.env.atmosphere.update(elapsed);
       for (const lm of this.env.lockerMixers) {
         lm.update(dt);
       }

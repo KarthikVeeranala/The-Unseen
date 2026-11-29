@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CollisionWorld } from './Collision';
+import { HorrorAtmosphere } from './HorrorAtmosphere';
 import { DoorController, LockerInstance } from '../types/game';
 
 export interface LoadedSchoolEnvironment {
@@ -13,6 +14,7 @@ export interface LoadedSchoolEnvironment {
   flashlight: THREE.Object3D | null;
   flashlightBeacon: THREE.Group | null;
   schoolKey203: THREE.Object3D | null;
+  atmosphere: HorrorAtmosphere;
 }
 
 export class SceneLoader {
@@ -101,6 +103,10 @@ export class SceneLoader {
     // 4. Bind interactive doors (Door_North*, Door_South*) + Door_AnimatedAction clips
     const doors = this.bindDoors(root, gltf.animations, mixer, collision);
 
+    // 5. Shared persistent horror details (dim flicker lights, surface dust, curated school props)
+    const atmosphere = new HorrorAtmosphere(scene);
+    await atmosphere.build(root, this.loader, collision);
+
     return {
       root,
       mixer,
@@ -111,6 +117,7 @@ export class SceneLoader {
       flashlight,
       flashlightBeacon,
       schoolKey203,
+      atmosphere,
     };
   }
 
