@@ -11,7 +11,6 @@
 
 </div>
 
----
 
 ## Gameplay Preview
 
@@ -21,7 +20,6 @@
   <sub><em>Real-time Three.js vertical slice featuring dual asymmetric perspectives, analog frequency tuning, and The Domino Protocol.</em></sub>
 </div>
 
----
 
 ##  Game Lore
 
@@ -34,7 +32,6 @@ Every student roster was wiped clean—**except Row Three**, violently scratched
 
 To survive Wing B, both strangers must confront what the school's walls remember—and decide when to fracture reality itself to survive.
 
----
 
 ##  Characters
 
@@ -51,7 +48,6 @@ To survive Wing B, both strangers must confront what the school's walls remember
 ### 3. **THE UNMARKED (`curse.glb` / `UNKNOWN`)**
 * A tall, faceless stalker entity bound to Wing B's attendance register. Whenever **`UNKNOWN`** speaks over the radio, sub-bass dread rumbles through the floor, flashlights sputter, and the camera shakes violently.
 
----
 
 ##  Items & Radial Hand Wheel (`[C]`)
 
@@ -67,7 +63,6 @@ Hold **`[C]`** (cursorless hover-select) to open the horror **Radial Hand Wheel*
 | **Binding Paper** (`binding_paper.png`) | **Hallway Locker #2** (`Locker.glb`) | Hidden inside an animated locker (`Locker_Open_Close`). **LMB / `[E]`** exorcises `THE UNMARKED` when its Core is exposed. |
 | **Crimson Ritual Seals** (`crimson_seal.jpg`) | **Room 102** (`0/3` HUD tracker) | 3 occult floor seals visible to GIRL; shatter with **Band 2 Fork** strikes. |
 
----
 
 ##  Game Speciality
 
@@ -76,7 +71,6 @@ Hold **`[C]`** (cursorless hover-select) to open the horror **Radial Hand Wheel*
 * **First-Person Reunion Cinematic:** Unlocks co-op `[TAB]` only after an unobstructed first-person confrontation in `Hallway_Lobby` interrupted by a locker slam and `UNKNOWN`'s radio ambush.
 * **3-Tier Tension Selection:** Choose **`Faint Pulse`** (*Forgiving*), **`Cold Sweat`** (*Intended*), or **`Row Three`** (*Nightmare*) before entering Wing B, with automatic `localStorage` checkpoint saving (**Continue** on Title).
 
----
 
 ##  Extra Mechanism Added — PATH A: THE DOMINO PROTOCOL
 
@@ -108,7 +102,6 @@ For the **OUT OF BOUNDS** Special Mechanism Challenge, we implemented **PATH A �
 
 > **Why It Matters Strategically:** Every Fork strike is a deliberate gamble—you can sacrifice stealth and Composure to trip a locked door or stun a lunging stalker, or summon `THE UNMARKED` straight to your position in pitch darkness.
 
----
 
 ##  Controls & Local Setup
 
