@@ -73,8 +73,9 @@ export class PerspectiveLayers {
       new THREE.Vector3(-1, 0, 0)
     );
 
-    // Dense drifting ash motes in GUY's perspective (high contrast against pale fog)
-    const ashCount = 260;
+    // Soft organic sprite-textured drifting ash motes in GUY's perspective
+    const dustTex = new THREE.TextureLoader().load('/assets/decals/surface_dust_015.png');
+    const ashCount = 220;
     const ashPositions = new Float32Array(ashCount * 3);
     for (let i = 0; i < ashCount; i++) {
       ashPositions[i * 3] = (Math.random() - 0.5) * 26;
@@ -84,11 +85,13 @@ export class PerspectiveLayers {
     const ashGeo = new THREE.BufferGeometry();
     ashGeo.setAttribute('position', new THREE.BufferAttribute(ashPositions, 3));
     const ashMat = new THREE.PointsMaterial({
-      color: 0xc8c5bc,
-      size: 0.048,
+      map: dustTex,
+      color: 0xb0bac4,
+      size: 0.11,
       transparent: true,
-      opacity: 0.58,
+      opacity: 0.52,
       depthWrite: false,
+      blending: THREE.AdditiveBlending,
     });
     this.ashDustPoints = new THREE.Points(ashGeo, ashMat);
     this.guyGroup.add(this.ashDustPoints);
@@ -189,44 +192,28 @@ export class PerspectiveLayers {
     g.position.copy(pos);
     g.rotation.y = yaw;
 
-    // Dark hollow soot silhouette — looks like a burnt-in photograph afterimage, NOT glowing magic
-    const matBody = new THREE.MeshBasicMaterial({
-      color: 0x16181c,
+    // Concentric acoustic echo rings on the floor (replaces basic cylinder shapes)
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x7a9bb8,
       transparent: true,
-      opacity,
+      opacity: opacity * 0.85,
+      side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const matHaze = new THREE.MeshBasicMaterial({
-      color: 0x3b3e44,
-      transparent: true,
-      opacity: opacity * 0.35,
-      depthWrite: false,
-    });
-
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.94, 8), matBody);
-    torso.position.y = 1.02;
-    g.add(torso);
-
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 8, 8), matBody);
-    head.position.y = 1.63;
-    g.add(head);
-
-    // Outstretched pointing arm toward GUY
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.62, 6), matBody);
-    arm.rotation.x = Math.PI * 0.48;
-    arm.position.set(0.18, 1.28, 0.34);
-    g.add(arm);
-
-    const haze = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.18, 0.96, 6), matHaze);
-    haze.position.y = 1.02;
-    g.add(haze);
+    const r1 = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.36, 32), ringMat);
+    r1.rotation.x = -Math.PI / 2;
+    r1.position.y = 0.014;
+    const r2 = new THREE.Mesh(new THREE.RingGeometry(0.56, 0.59, 32), ringMat);
+    r2.rotation.x = -Math.PI / 2;
+    r2.position.y = 0.012;
+    g.add(r1, r2);
 
     this.guyGroup.add(g);
     this.ashPresences.push({
       group: g,
       origin: pos.clone(),
-      mats: [matBody, matHaze],
-      baseOpacities: [opacity, opacity * 0.45],
+      mats: [ringMat],
+      baseOpacities: [opacity * 0.85],
     });
   }
 
@@ -256,7 +243,10 @@ export class PerspectiveLayers {
   public snapWallItems(schoolRoot: THREE.Group): void {
     const wallMeshes: THREE.Object3D[] = [];
     schoolRoot.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh && (o.name.includes('Wall') || (o.parent?.name ?? '').includes('Wall'))) {
+      const n = o.name || '';
+      const pn = o.parent?.name || '';
+      if (n.includes('Doorway') || pn.includes('Doorway') || n.includes('Door_')) return;
+      if ((o as THREE.Mesh).isMesh && (n.includes('Wall') || pn.includes('Wall'))) {
         wallMeshes.push(o);
       }
     });
@@ -268,34 +258,61 @@ export class PerspectiveLayers {
       ray.set(origin, item.dir);
       const hits = ray.intersectObjects(wallMeshes, true);
       if (hits.length > 0 && hits[0].distance < 7.0) {
-        item.mesh.position.copy(hits[0].point).addScaledVector(item.dir, -0.02);
+        item.mesh.position.copy(hits[0].point).addScaledVector(item.dir, -0.025);
+      } else {
+        item.mesh.visible = false;
       }
+    }
+  }
+
+  public attachRealPerspectiveModels(guyModel: THREE.Group, curseModel?: THREE.Group): void {
+    // Populate GUY's ash echoes with real cloned guy.glb silhouettes
+    this.ashPresences.forEach((a) => {
+      const clone = guyModel.clone(true);
+      const ghostMat = new THREE.MeshBasicMaterial({
+        color: 0x8aa2b8,
+        transparent: true,
+        opacity: 0.28,
+        depthWrite: false,
+      });
+      clone.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) {
+          (o as THREE.Mesh).material = ghostMat;
+        }
+      });
+      a.group.add(clone);
+      a.mats.push(ghostMat);
+      a.baseOpacities.push(0.28);
+    });
+
+    // Populate GIRL's paranoia watchers with real cloned curse.glb silhouettes + crimson rim light
+    if (curseModel) {
+      this.watchers.forEach((w) => {
+        const clone = curseModel.clone(true);
+        const darkMat = new THREE.MeshBasicMaterial({
+          color: 0x050203,
+          transparent: true,
+          opacity: 0.94,
+        });
+        clone.traverse((o) => {
+          if ((o as THREE.Mesh).isMesh) {
+            (o as THREE.Mesh).material = darkMat;
+          }
+        });
+        const rim = new THREE.PointLight(0xdc1428, 0.95, 3.4, 1.8);
+        rim.position.set(0, 1.45, 0.35);
+        w.mesh.add(clone, rim);
+      });
     }
   }
 
   private addDoorwayWatcher(pos: THREE.Vector3): void {
     const g = new THREE.Group();
     g.position.copy(pos);
-    const shadowMat = new THREE.MeshBasicMaterial({
-      color: 0x020203,
-      transparent: true,
-      opacity: 0.94,
-      depthWrite: false,
-    });
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.56, 8), shadowMat);
-    torso.position.y = 0.80;
-    g.add(torso);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 8, 8), shadowMat);
-    head.position.y = 1.72;
-    g.add(head);
 
-    // Crimson eyes staring directly at GIRL
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xe11d2e });
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), eyeMat);
-    eyeL.position.set(-0.042, 1.73, 0.118);
-    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), eyeMat);
-    eyeR.position.set(0.042, 1.73, 0.118);
-    g.add(eyeL, eyeR);
+    const crimsonGlow = new THREE.PointLight(0xc81424, 0.65, 2.8, 2.0);
+    crimsonGlow.position.set(0, 1.65, 0.25);
+    g.add(crimsonGlow);
 
     this.girlGroup.add(g);
     this.watchers.push({ mesh: g, origin: pos.clone(), dismissedUntil: 0 });
@@ -378,11 +395,11 @@ export class PerspectiveLayers {
     }
 
     if (isGuy) {
-      // Bleached desolate ash-gray emptiness (wide, cold, abandoned)
-      this.scene.background = new THREE.Color(0x060708);
-      this.scene.fog = new THREE.FogExp2(0x0b0c0f, 0.082);
+      // Cold desolate slate-ash emptiness (Abandonment)
+      this.scene.background = new THREE.Color(0x070b11);
+      this.scene.fog = new THREE.FogExp2(0x0c141f, 0.088);
       if (activeFlashlight) {
-        activeFlashlight.color.setHex(0xe2dbd0);
+        activeFlashlight.color.setHex(0xd6e0eb);
         activeFlashlight.angle = Math.PI * 0.25;
         activeFlashlight.penumbra = 0.72;
       }
@@ -391,13 +408,13 @@ export class PerspectiveLayers {
         camera.updateProjectionMatrix();
       }
     } else {
-      // Suffocating crushed-black & dried rust paranoia (narrower, claustrophobic)
-      this.scene.background = new THREE.Color(0x040202);
-      this.scene.fog = new THREE.FogExp2(0x0e0607, 0.114);
+      // Oppressive deep crimson & pitch-black paranoia (Claustrophobia)
+      this.scene.background = new THREE.Color(0x0d0204);
+      this.scene.fog = new THREE.FogExp2(0x1b0408, 0.118);
       if (activeFlashlight) {
-        activeFlashlight.color.setHex(0xf4eee9);
-        activeFlashlight.angle = Math.PI * 0.20; // Tighter chiaroscuro tunnel cone
-        activeFlashlight.penumbra = 0.45;
+        activeFlashlight.color.setHex(0xffd2d6);
+        activeFlashlight.angle = Math.PI * 0.20;
+        activeFlashlight.penumbra = 0.44;
       }
       if (camera) {
         camera.fov = 54;

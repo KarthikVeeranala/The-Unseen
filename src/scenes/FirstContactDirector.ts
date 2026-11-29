@@ -35,6 +35,7 @@ export class FirstContactDirector {
   private key203PickedUp = false;
   private sealsBrokenCount = 0;
   private interactLocked = false;
+  private ambientScareTimer = 16;
   private runToken = 0;
 
   public curseAI = new CurseAI();
@@ -146,23 +147,25 @@ export class FirstContactDirector {
     this.setDoorLocked(env, 'Door_North', true);
     this.setDoorLocked(env, 'Door_South', true);
 
-    // Stage GUY inside Room_101 facing Desk_00123 with flashlight OFF
+    // Stage GUY in clear open floor inside Room_101 away from walls & desks
     const guy = actors.guy;
     const girl = actors.girl;
-    guy.position.set(9.1, 0, 11.25);
-    guy.yaw = -0.52;
+    guy.position.set(7.8, 0, 9.6);
+    guy.yaw = -0.72;
     guy.root.rotation.y = guy.yaw;
     guy.flashlightEnabled = false;
     guy.inventory = { flashlight: false, radio: false, fork: false, key203: false, bindingPaper: false };
+    this.characters.setEquippedHandItem(guy, 'none');
     guy.composure = 0.88;
 
-    // Stage GIRL offline inside Room_204 until cut
-    girl.position.set(9.2, 0, -9.2);
-    girl.yaw = -2.52;
+    // Stage GIRL offline in clear open floor inside Room_204 until cut
+    girl.position.set(7.4, 0, -7.8);
+    girl.yaw = -2.35;
     girl.root.rotation.y = girl.yaw;
     girl.flashlightEnabled = false;
     girl.root.visible = false;
     girl.inventory = { flashlight: true, radio: false, fork: false, key203: false, bindingPaper: false };
+    this.characters.setEquippedHandItem(girl, 'none');
     girl.composure = 0.94;
 
     this.characters.activeId = 'guy';
@@ -346,8 +349,8 @@ export class FirstContactDirector {
           "No power cable. Battery latch is rusted shut... and the casing's warm. Whatever this is, shut up."
         );
         this.interactLocked = false;
-        this.hud.setObjective('Press [Q] to switch the Portable Radio OFF', 'the casing is warm');
-        this.hud.setActionHint('[Q] RADIO OFF • [C] HAND WHEEL • WASD MOVE');
+        this.hud.setObjective('Equip Radio via [C] Wheel, then Left-Click to switch it OFF', 'the casing is warm');
+        this.hud.setActionHint('[C] HOLD: HAND WHEEL • [LMB] RADIO OFF • WASD MOVE');
         return true;
       }
     }
@@ -612,6 +615,24 @@ export class FirstContactDirector {
     );
     this.updateStageProgression(active, env, elapsed);
     this.updateWaypoint(active, env);
+
+    // Randomized ambient horror cues (distant locker slams, eerie bell, glass taps)
+    if (!this.interactLocked && !this.characters.cameraOverride && this.phase !== 'GUY_COLLAPSING') {
+      this.ambientScareTimer -= dt;
+      if (this.ambientScareTimer <= 0) {
+        this.ambientScareTimer = 15 + Math.random() * 11;
+        const roll = Math.random();
+        if (roll < 0.4 && env.lockers.length > 0) {
+          const l = env.lockers[Math.floor(Math.random() * env.lockers.length)];
+          l.slam();
+          this.audio.playLockerSlam();
+        } else if (roll < 0.72) {
+          this.audio.playSfx('/assets/audio/oga_horror_horror_sfx/horror_effect1.wav', 0.24, 0.72);
+        } else {
+          this.audio.playGlassTap();
+        }
+      }
+    }
   }
 
   private animateBeacon(beacon: THREE.Group, elapsed: number, dt: number): void {
@@ -824,20 +845,25 @@ export class FirstContactDirector {
     this.interactLocked = true;
     this.audio.playGlassTap();
     this.hud.setObjective('Something is standing outside the glass...', 'the air just dropped ten degrees');
-    await this.waitMs(950);
-    if (token !== this.runToken) return;
 
+    // Play collapse voice line BEFORE GUY drops, and nudge clear of nearby desks
     guy.composure = 0.24;
     this.hud.setComposure(guy.composure);
     this.audio.playCollapseTinnitus(2.8);
     this.onTriggerJolt?.(0.72);
-    this.characters.playOneShot(guy, 'Collapse', 2.2, 1.0);
 
-    await this.audio.playVoice(
+    const voicePromise = this.audio.playVoice(
       '/assets/audio/voices/guy_05_collapse.wav',
       'GUY',
       "Wait—what's wrong with the air—my chest—hey, who's standing outside the glass?! I can't—please, somebody—"
     );
+
+    await this.waitMs(900);
+    if (token !== this.runToken) return;
+    this.collision.resolveCircleMove(guy.position, guy.position.x - 0.45, guy.position.z - 0.45, 0.55);
+    this.characters.playOneShot(guy, 'Collapse', 2.2, 1.0);
+
+    await voicePromise;
     if (token !== this.runToken) return;
 
     await this.waitMs(550);
@@ -862,8 +888,8 @@ export class FirstContactDirector {
 
     guy.root.visible = false;
     girl.root.visible = true;
-    girl.position.set(9.2, 0, -9.2);
-    girl.yaw = -2.52;
+    girl.position.set(7.4, 0, -7.8);
+    girl.yaw = -2.35;
     girl.root.rotation.y = girl.yaw;
     girl.flashlightEnabled = true;
     this.characters.setEquippedHandItem(girl, 'flashlight');
@@ -927,11 +953,11 @@ export class FirstContactDirector {
     this.hud.setSwitchStatus('guy', 0, false);
     this.hud.setCinematicBars(true);
 
-    // Stage GUY & GIRL facing each other in Hallway_Lobby for the Live 3D Cinematic
-    actors.guy.position.set(-0.35, 0, 2.35);
+    // Stage GUY & GIRL in open center Hallway_Lobby for First-Person Reunion Cinematic
+    actors.guy.position.set(-0.2, 0, 2.2);
     actors.girl.root.visible = true;
     actors.girl.flashlightEnabled = true;
-    actors.girl.position.set(0.45, 0, 0.85);
+    actors.girl.position.set(0.35, 0, 0.85);
     actors.guy.yaw = Math.atan2(-(actors.girl.position.x - actors.guy.position.x), -(actors.girl.position.z - actors.guy.position.z));
     actors.girl.yaw = Math.atan2(-(actors.guy.position.x - actors.girl.position.x), -(actors.guy.position.z - actors.girl.position.z));
     actors.guy.root.rotation.y = actors.guy.yaw;
@@ -942,18 +968,20 @@ export class FirstContactDirector {
     const setCamShot = (shot: 'two' | 'guy' | 'girl') => {
       if (shot === 'two') {
         this.characters.cameraOverride = {
-          pos: new THREE.Vector3(-2.1, 1.55, 1.65),
-          lookAt: new THREE.Vector3(0.05, 1.38, 1.6),
+          pos: new THREE.Vector3(1.65, 1.56, 1.55),
+          lookAt: new THREE.Vector3(0.08, 1.46, 1.52),
         };
       } else if (shot === 'girl') {
+        // First-person from GUY's eye height looking at GIRL
         this.characters.cameraOverride = {
-          pos: new THREE.Vector3(-0.95, 1.52, 2.95),
-          lookAt: new THREE.Vector3(0.45, 1.44, 0.85),
+          pos: new THREE.Vector3(-0.18, 1.56, 2.08),
+          lookAt: new THREE.Vector3(0.35, 1.48, 0.85),
         };
       } else {
+        // First-person from GIRL's eye height looking at GUY
         this.characters.cameraOverride = {
-          pos: new THREE.Vector3(1.15, 1.52, 0.25),
-          lookAt: new THREE.Vector3(-0.35, 1.44, 2.35),
+          pos: new THREE.Vector3(0.32, 1.52, 0.98),
+          lookAt: new THREE.Vector3(-0.2, 1.52, 2.2),
         };
       }
     };
@@ -1089,7 +1117,7 @@ export class FirstContactDirector {
       'Open AV & Records Door (West Hall) and investigate the tape sound',
       'a tape reel scraped behind AV & Records Door'
     );
-    this.hud.setActionHint('[TAB] SWITCH • [E] DOOR / INSPECT • [T] RADIO DIAL • [C] HAND WHEEL');
+    this.hud.setActionHint('[TAB] SWITCH • [E] DOOR / INSPECT • [C] RADIO + [LMB] DIAL');
 
     await this.waitMs(1100);
     if (token !== this.runToken) return;
@@ -1145,10 +1173,10 @@ export class FirstContactDirector {
     if (token !== this.runToken) return;
 
     this.hud.setObjective(
-      'Press [T] to tune the Portable Radio to 87.3 MHz',
+      'Equip Radio via [C] and Left-Click to tune to 87.3 MHz',
       'etched next to row three'
     );
-    this.hud.setActionHint('[T] TUNE RADIO TO 87.3 MHz • [TAB] SWITCH');
+    this.hud.setActionHint('[C] EQUIP RADIO + [LMB] DIAL (87.3 MHz) • [TAB] SWITCH');
     await this.audio.playVoice(
       '/assets/audio/voices/bark_girl_doorway_shadow.wav',
       'GIRL',

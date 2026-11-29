@@ -109,6 +109,14 @@ export class CharacterController {
       for (const mat of mats) {
         if (!mat) continue;
         const std = mat as THREE.MeshStandardMaterial;
+        const meshName = (m.name || '').toLowerCase();
+        if (!meshName.includes('hair') && !meshName.includes('lash')) {
+          std.transparent = false;
+          std.opacity = 1.0;
+          std.depthWrite = true;
+          std.alphaTest = 0;
+          std.needsUpdate = true;
+        }
         if (std.map) {
           std.map.magFilter = THREE.NearestFilter;
           std.map.minFilter = THREE.NearestFilter;
@@ -193,10 +201,16 @@ export class CharacterController {
     for (const [key, obj] of Object.entries(actor.handProps)) {
       if (obj) obj.visible = key === item;
     }
-    if (item === 'flashlight' && actor.inventory.flashlight) {
-      actor.flashlightEnabled = true;
-    } else if (item === 'none') {
+    if (item !== 'flashlight') {
       actor.flashlightEnabled = false;
+    }
+    if (item === 'fork') {
+      const holdClip = actor.actions.has('HoldFork')
+        ? 'HoldFork'
+        : actor.actions.has('HoldItem')
+          ? 'HoldItem'
+          : null;
+      if (holdClip) this.playClip(actor, holdClip, true);
     }
   }
 

@@ -53,13 +53,30 @@ export class SceneLoader {
     const roomLights: THREE.PointLight[] = [];
     const mixer = new THREE.AnimationMixer(root);
 
-    // 1. Enforce PS1 crisp NearestFilter sampling across school geometry & gather lights
+    // 1. Enforce PS1 crisp NearestFilter sampling across school geometry, remove walk-through bookshelves, & gather lights
     this.enforceNearestTextures(root);
+    const wallMeshes: THREE.Object3D[] = [];
+    const wallSnapTargets: THREE.Object3D[] = [];
     root.traverse((obj) => {
+      const nLower = (obj.name || '').toLowerCase();
+      if (nLower.includes('bookshelf') || nLower.includes('bookcase')) {
+        obj.visible = false;
+        return;
+      }
+      if (nLower.includes('bell') || nLower.includes('clock')) {
+        wallSnapTargets.push(obj);
+      }
       const m = obj as THREE.Mesh;
       if (m.isMesh) {
         m.castShadow = false;
         m.receiveShadow = false;
+        if (
+          (obj.name.includes('Wall') || (obj.parent?.name ?? '').includes('Wall')) &&
+          !obj.name.includes('Doorway') &&
+          !obj.name.includes('Door_')
+        ) {
+          wallMeshes.push(obj);
+        }
       }
       if ((obj as THREE.PointLight).isPointLight) {
         const pt = obj as THREE.PointLight;
@@ -69,6 +86,35 @@ export class SceneLoader {
     });
 
     root.updateMatrixWorld(true);
+    if (wallMeshes.length > 0 && wallSnapTargets.length > 0) {
+      const ray = new THREE.Raycaster();
+      const dirs = [
+        new THREE.Vector3(1, 0, 0),
+        new THREE.Vector3(-1, 0, 0),
+        new THREE.Vector3(0, 0, 1),
+        new THREE.Vector3(0, 0, -1),
+      ];
+      const pos = new THREE.Vector3();
+      for (const prop of wallSnapTargets) {
+        prop.getWorldPosition(pos);
+        let bestHit: THREE.Intersection | null = null;
+        let bestDir = dirs[0];
+        for (const d of dirs) {
+          ray.set(pos, d);
+          const hits = ray.intersectObjects(wallMeshes, true);
+          if (hits.length > 0 && hits[0].distance < 2.2 && (!bestHit || hits[0].distance < bestHit.distance)) {
+            bestHit = hits[0];
+            bestDir = d;
+          }
+        }
+        if (bestHit && prop.parent) {
+          const worldTarget = bestHit.point.clone().addScaledVector(bestDir, -0.04);
+          prop.parent.worldToLocal(worldTarget);
+          prop.position.x = worldTarget.x;
+          prop.position.z = worldTarget.z;
+        }
+      }
+    }
 
     // 2. Register walls & solid obstacles into AABB CollisionWorld (leaf meshes only for furniture so rooms stay walkable)
     const wallKeywords = ['Walls', 'Barricades', 'Upper_Door_Chair_Barricade'];

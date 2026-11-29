@@ -172,6 +172,10 @@ class GameMain {
 
       if (this.env && this.characters.actors) {
         this.attachHandPropsToActors();
+        this.perspectives.attachRealPerspectiveModels(
+          this.characters.actors.guy.model,
+          this.env.curseActor?.root
+        );
       }
 
       this.characters.setVisible(false);
@@ -253,22 +257,13 @@ class GameMain {
 
       if (e.code === 'KeyE') {
         void this.director.onInteract();
-      } else if (e.code === 'KeyQ') {
-        void this.director.onRadioPowerToggle();
-      } else if (e.code === 'KeyT') {
-        void this.director.onRadioDialTrigger();
       } else if (e.code === 'Enter') {
         this.audio.skipActiveVoice();
-      } else if (e.code === 'KeyL') {
-        const active = this.characters.getActive();
-        if (active && active.inventory.flashlight) {
-          active.flashlightEnabled = !active.flashlightEnabled;
-          this.audio.playFlashlightClick();
-        }
       } else if (e.code === 'KeyR') {
-        this.director.onToggleForkBand();
-      } else if (e.code === 'KeyB') {
-        void this.director.onUseBindingPaper();
+        const active = this.characters.getActive();
+        if (active && active.equippedHandItem === 'fork') {
+          this.director.onToggleForkBand();
+        }
       } else if (e.code === 'Space') {
         e.preventDefault();
         this.characters.triggerDodge(this.keys, this.yaw);
@@ -277,16 +272,30 @@ class GameMain {
         if (active && !this.characters.inputLocked && !this.radialWheel.isOpen()) {
           this.radialWheel.open(active.inventory, active.equippedHandItem);
         }
-      } else if (e.code === 'KeyF') {
-        if (this.director.fork.unlocked) {
-          void this.director.onForkStrike();
+      }
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      if (!this.inGame || this.menu.isModalOpen() || this.storyModals.isOpen() || this.menu.isTitleVisible()) return;
+      if (this.radialWheel.isOpen() || this.characters.inputLocked) return;
+
+      const active = this.characters.getActive();
+      if (!active) return;
+
+      if (active.equippedHandItem === 'flashlight' && active.inventory.flashlight) {
+        active.flashlightEnabled = !active.flashlightEnabled;
+        this.audio.playFlashlightClick();
+      } else if (active.equippedHandItem === 'radio' && active.inventory.radio) {
+        if (this.director.phase === 'GIRL_WAKE_RADIO') {
+          void this.director.onRadioPowerToggle();
         } else {
-          const active = this.characters.getActive();
-          if (active && active.inventory.flashlight) {
-            active.flashlightEnabled = !active.flashlightEnabled;
-            this.audio.playFlashlightClick();
-          }
+          void this.director.onRadioDialTrigger();
         }
+      } else if (active.equippedHandItem === 'fork' && active.inventory.fork) {
+        void this.director.onForkStrike();
+      } else if (active.equippedHandItem === 'bindingPaper' && active.inventory.bindingPaper) {
+        void this.director.onUseBindingPaper();
       }
     });
 
@@ -471,12 +480,12 @@ class GameMain {
         fk.scale.setScalar(0.8);
         this.characters.registerHandProp(actor, 'fork', fk);
       }
-      const radioMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(0.11, 0.16, 0.05),
-        new THREE.MeshStandardMaterial({ color: 0x22201d, roughness: 0.75 })
-      );
-      radioMesh.position.set(0.02, 0.05, 0.04);
-      this.characters.registerHandProp(actor, 'radio', radioMesh);
+      if (this.radio.propMesh) {
+        const rd = this.radio.propMesh.clone(true);
+        rd.position.set(0.02, 0.05, 0.04);
+        rd.scale.multiplyScalar(0.58);
+        this.characters.registerHandProp(actor, 'radio', rd);
+      }
 
       const paperMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(0.16, 0.22),
