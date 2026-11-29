@@ -1,6 +1,6 @@
 import { GameSettings, PixelScalePreset } from '../types/game';
 
-const STORAGE_KEY = 'the_unseen_settings_v1';
+const STORAGE_KEY = 'the_unseen_settings_v2';
 
 export const DEFAULT_SETTINGS: GameSettings = {
   muteAll: false,
@@ -10,8 +10,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   sfxVolume: 0.85,
   voiceVolume: 0.95,
   sensitivity: 1.0,
-  pixelScale: 'retro360',
-  crtScanlines: true,
+  pixelScale: 'native',
+  crtScanlines: false,
   subtitles: true,
 };
 
@@ -41,7 +41,7 @@ export class SettingsStore {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.current));
     } catch {
-      // Ignore private-mode storage errors
+      // Ignore storage failures
     }
   }
 

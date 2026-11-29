@@ -27,7 +27,8 @@ class GameBootstrapPhase1 {
 
   public constructor() {
     const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
@@ -89,6 +90,7 @@ class GameBootstrapPhase1 {
     const scale = this.settings.getRenderScaleMultiplier();
     const w = Math.max(240, Math.floor(window.innerWidth * scale));
     const h = Math.max(160, Math.floor(window.innerHeight * scale));
+    this.renderer.setPixelRatio(scale >= 1 ? Math.min(window.devicePixelRatio, 2) : 1);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
