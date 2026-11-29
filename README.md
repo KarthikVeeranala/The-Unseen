@@ -48,29 +48,12 @@ To survive Wing B, both strangers must confront what the school's walls remember
 ### 3. **THE UNMARKED (`curse.glb` / `UNKNOWN`)**
 * A tall, faceless stalker entity bound to Wing B's attendance register. Whenever **`UNKNOWN`** speaks over the radio, sub-bass dread rumbles through the floor, flashlights sputter, and the camera shakes violently.
 
-
-##  Items & Radial Hand Wheel (`[C]`)
-
-Hold **`[C]`** (cursorless hover-select) to open the horror **Radial Hand Wheel** and equip items into your character's right hand (`rightHandBone`). **Left-Click (`LMB`)** exclusively operates whichever item is currently held:
-
-| Item | Location | Purpose & Left-Click Action |
-| :--- | :--- | :--- |
-| **Flashlight** (`Flashlight.glb`) | **Room 101** (`Desk_00123`) | Illuminates dark rooms & blackouts. **LMB** toggles Torch ON/OFF. |
-| **Portable Radio** (`small_radio.glb`) | **Room 204** (`Teacher_Desk3`) | Cuts the *Daisy Bell* loop & tunes **`87.3 MHz`** via drag-pointer dial. **LMB** toggles power / opens Tuner. |
-| **Attendance Register** (`attendance_sheet.png`) | **AV & Records** (`Archive_Worktable`) | Reveals scratched-out Row 03 & the `87.3 MHz` frequency clue (`[E]` inspect). |
-| **Resonance Fork** (`fork.glb`) | **Storage** (`Flashlight_Table`) | Harmonic steel fork triggering **The Domino Protocol**. **LMB** strikes; **`[R]`** switches Band 1 / Band 2. |
-| **Room 102 Key** (`School_key_203.glb`) | **Principal's Office** (after Echo 3) | Unlocks **Room 102** and **Collar Band 2** frequency. |
-| **Binding Paper** (`binding_paper.png`) | **Hallway Locker #2** (`Locker.glb`) | Hidden inside an animated locker (`Locker_Open_Close`). **LMB / `[E]`** exorcises `THE UNMARKED` when its Core is exposed. |
-| **Crimson Ritual Seals** (`crimson_seal.jpg`) | **Room 102** (`0/3` HUD tracker) | 3 occult floor seals visible to GIRL; shatter with **Band 2 Fork** strikes. |
-
-
 ##  Game Speciality
 
 * **True Dual-Perspective Horror (`[TAB]`):** Switching between GUY and GIRL dynamically transforms the **camera FOV, fog color, flashlight beam cone, wall decals, and visible entities**—forcing players to share clues across two incompatible psychological realities.
 * **Acoustic & Sensory Dread:** Spatial 3D audio (`Web Audio API`) with proximity *Daisy Bell* filtering, loud phantom footsteps creeping behind your shoulders in **total blackout**, random distant locker slams/bell chimes, and **non-repeating reactive bark pools** (`BarkManager.ts`).
 * **First-Person Reunion Cinematic:** Unlocks co-op `[TAB]` only after an unobstructed first-person confrontation in `Hallway_Lobby` interrupted by a locker slam and `UNKNOWN`'s radio ambush.
 * **3-Tier Tension Selection:** Choose **`Faint Pulse`** (*Forgiving*), **`Cold Sweat`** (*Intended*), or **`Row Three`** (*Nightmare*) before entering Wing B, with automatic `localStorage` checkpoint saving (**Continue** on Title).
-
 
 ##  Extra Mechanism Added — PATH A: THE DOMINO PROTOCOL
 
@@ -102,6 +85,19 @@ For the **OUT OF BOUNDS** Special Mechanism Challenge, we implemented **PATH A �
 
 > **Why It Matters Strategically:** Every Fork strike is a deliberate gamble—you can sacrifice stealth and Composure to trip a locked door or stun a lunging stalker, or summon `THE UNMARKED` straight to your position in pitch darkness.
 
+##  Items & Radial Hand Wheel (`[C]`)
+
+Hold **`[C]`** (cursorless hover-select) to open the horror **Radial Hand Wheel** and equip items into your character's right hand (`rightHandBone`). **Left-Click (`LMB`)** exclusively operates whichever item is currently held:
+
+| Item | Location | Purpose & Left-Click Action |
+| :--- | :--- | :--- |
+| **Flashlight** (`Flashlight.glb`) | **Room 101** (`Desk_00123`) | Illuminates dark rooms & blackouts. **LMB** toggles Torch ON/OFF. |
+| **Portable Radio** (`small_radio.glb`) | **Room 204** (`Teacher_Desk3`) | Cuts the *Daisy Bell* loop & tunes **`87.3 MHz`** via drag-pointer dial. **LMB** toggles power / opens Tuner. |
+| **Attendance Register** (`attendance_sheet.png`) | **AV & Records** (`Archive_Worktable`) | Reveals scratched-out Row 03 & the `87.3 MHz` frequency clue (`[E]` inspect). |
+| **Resonance Fork** (`fork.glb`) | **Storage** (`Flashlight_Table`) | Harmonic steel fork triggering **The Domino Protocol**. **LMB** strikes; **`[R]`** switches Band 1 / Band 2. |
+| **Room 102 Key** (`School_key_203.glb`) | **Principal's Office** (after Echo 3) | Unlocks **Room 102** and **Collar Band 2** frequency. |
+| **Binding Paper** (`binding_paper.png`) | **Hallway Locker #2** (`Locker.glb`) | Hidden inside an animated locker (`Locker_Open_Close`). **LMB / `[E]`** exorcises `THE UNMARKED` when its Core is exposed. |
+| **Crimson Ritual Seals** (`crimson_seal.jpg`) | **Room 102** (`0/3` HUD tracker) | 3 occult floor seals visible to GIRL; shatter with **Band 2 Fork** strikes. |
 
 ##  Controls & Local Setup
 
