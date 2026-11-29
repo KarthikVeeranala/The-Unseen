@@ -453,6 +453,12 @@ export class AudioManager {
     this.roomDaisyGain = null;
   }
 
+  public updateDialProximity(strength: number): void {
+    if (!this.ctx || !this.dialStaticGain) return;
+    const vol = Math.max(0.04, 0.24 - strength * 0.16);
+    this.dialStaticGain.gain.setTargetAtTime(vol, this.ctx.currentTime, 0.05);
+  }
+
   public async startDialStatic(): Promise<void> {
     if (this.dialStaticSrc) return;
     const buf = await this.loadBuffer('/assets/audio/oga_static_ScatterNoise1.mp3');

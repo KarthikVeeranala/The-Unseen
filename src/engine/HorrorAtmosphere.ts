@@ -84,7 +84,10 @@ export class HorrorAtmosphere {
     // 4. Subtle wall water-leak stains snapped flush to real Hallway_Lobby walls + ceiling scorch
     const wallMeshes: THREE.Object3D[] = [];
     schoolRoot.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh && (o.name.includes('Wall') || (o.parent?.name ?? '').includes('Wall'))) {
+      const n = o.name || '';
+      const pn = o.parent?.name || '';
+      if (n.includes('Doorway') || pn.includes('Doorway') || n.includes('Door_')) return;
+      if ((o as THREE.Mesh).isMesh && (n.includes('Wall') || pn.includes('Wall'))) {
         wallMeshes.push(o);
       }
     });
@@ -92,11 +95,11 @@ export class HorrorAtmosphere {
     const snapToWall = (origin: THREE.Vector3, dir: THREE.Vector3, fallbackX: number, fallbackRy: number) => {
       ray.set(origin, dir);
       const hits = ray.intersectObjects(wallMeshes, true);
-      if (hits.length > 0 && hits[0].distance < 6.0) {
-        const p = hits[0].point.clone().addScaledVector(dir, -0.02);
-        return { pos: p, ry: dir.x < 0 ? Math.PI / 2 : -Math.PI / 2 };
+      if (hits.length > 0 && hits[0].distance < 6.5) {
+        const p = hits[0].point.clone().addScaledVector(dir, -0.03);
+        return { pos: p, ry: dir.x < 0 ? Math.PI / 2 : -Math.PI / 2, hit: true };
       }
-      return { pos: new THREE.Vector3(fallbackX, origin.y, origin.z), ry: fallbackRy };
+      return { pos: new THREE.Vector3(fallbackX, origin.y, origin.z), ry: fallbackRy, hit: false };
     };
 
     if (leak1Img) {
@@ -303,20 +306,48 @@ export class HorrorAtmosphere {
       console.warn('TV_Cart.glb warning:', tvRes.reason);
     }
 
-    // 3. Stopped Poly Haven CC0 wall clock above north corridor doorway
+    // 3. Stopped Poly Haven CC0 wall clock snapped flush to real Hallway_Lobby wall
     if (clockRes.status === 'fulfilled') {
       const clk = clockRes.value.scene;
-      clk.position.set(0.35, 2.28, 1.0);
+      const wallMeshes: THREE.Object3D[] = [];
+      this.sharedGroup.parent?.traverse((o) => {
+        const n = o.name || '';
+        const pn = o.parent?.name || '';
+        if (n.includes('Doorway') || pn.includes('Doorway') || n.includes('Door_')) return;
+        if ((o as THREE.Mesh).isMesh && (n.includes('Wall') || pn.includes('Wall'))) wallMeshes.push(o);
+      });
+      const ray = new THREE.Raycaster(new THREE.Vector3(0, 2.28, 1.0), new THREE.Vector3(1, 0, 0));
+      const hits = ray.intersectObjects(wallMeshes, true);
+      if (hits.length > 0 && hits[0].distance < 6.5) {
+        clk.position.copy(hits[0].point).add(new THREE.Vector3(-0.04, 0, 0));
+        clk.rotation.y = -Math.PI / 2;
+      } else {
+        clk.position.set(3.96, 2.28, 1.0);
+        clk.rotation.y = -Math.PI / 2;
+      }
       clk.scale.setScalar(1.3);
       this.sharedGroup.add(clk);
     } else {
       console.warn('wall_clock warning:', clockRes.reason);
     }
 
-    // 4. Upper hallway School_Bell
+    // 4. Upper hallway School_Bell snapped flush to real West Hall wall
     if (bellRes.status === 'fulfilled') {
       const bell = bellRes.value.scene;
-      bell.position.set(-1.88, 2.35, 4.6);
+      const wallMeshes: THREE.Object3D[] = [];
+      this.sharedGroup.parent?.traverse((o) => {
+        const n = o.name || '';
+        const pn = o.parent?.name || '';
+        if (n.includes('Doorway') || pn.includes('Doorway') || n.includes('Door_')) return;
+        if ((o as THREE.Mesh).isMesh && (n.includes('Wall') || pn.includes('Wall'))) wallMeshes.push(o);
+      });
+      const ray = new THREE.Raycaster(new THREE.Vector3(0, 2.35, 4.6), new THREE.Vector3(-1, 0, 0));
+      const hits = ray.intersectObjects(wallMeshes, true);
+      if (hits.length > 0 && hits[0].distance < 6.5) {
+        bell.position.copy(hits[0].point).add(new THREE.Vector3(0.04, 0, 0));
+      } else {
+        bell.position.set(-3.96, 2.35, 4.6);
+      }
       bell.rotation.y = Math.PI / 2;
       bell.scale.setScalar(1.35);
       this.sharedGroup.add(bell);
@@ -341,14 +372,14 @@ export class HorrorAtmosphere {
 
   public update(elapsed: number): void {
     for (const f of this.fixtures) {
-      // Subtle organic dim flicker + brief irregular electrical dips
+      // Rapid erratic electrical flicker & frequent short-circuit dips
       const wave =
-        0.72 +
-        0.18 * Math.sin(elapsed * 7.2 + f.phase) +
-        0.12 * Math.sin(elapsed * 19.7 + f.phase * 1.7);
-      const dipCycle = (elapsed + f.phase) % 6.4;
-      const inDip = dipCycle > 5.95 && dipCycle < 6.18;
-      const flicker = inDip ? 0.14 : Math.max(0.22, Math.min(1.05, wave));
+        0.58 +
+        0.26 * Math.sin(elapsed * 22.4 + f.phase) +
+        0.22 * Math.sin(elapsed * 43.7 + f.phase * 1.9);
+      const dipCycle = (elapsed + f.phase) % 2.1;
+      const inDip = (dipCycle > 1.55 && dipCycle < 1.72) || (dipCycle > 1.84 && dipCycle < 1.92);
+      const flicker = inDip ? 0.08 : Math.max(0.16, Math.min(1.15, wave));
 
       f.light.intensity = f.baseIntensity * flicker;
       f.coneMat.uniforms.uOpacity.value = 0.085 * flicker;

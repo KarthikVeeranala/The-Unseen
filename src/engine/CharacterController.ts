@@ -237,17 +237,28 @@ export class CharacterController {
     this.actors.girl.root.visible = visible;
   }
 
-  public snapCameraBehindActive(camera: THREE.PerspectiveCamera, yaw: number, pitch: number): void {
+  public snapCameraBehindActive(
+    camera: THREE.PerspectiveCamera,
+    yaw: number,
+    pitch: number,
+    collision?: CollisionWorld
+  ): void {
     const active = this.getActive();
     if (!active) return;
-    const { idealCam, lookTarget } = this.computeOtsVectors(active.position, yaw, pitch);
-    this.currentCamPos.copy(idealCam);
+    const { pivot, idealCam, lookTarget } = this.computeOtsVectors(active.position, yaw, pitch);
+    const clippedCam = collision ? collision.clipCamera(pivot, idealCam) : idealCam;
+    this.currentCamPos.copy(clippedCam);
     this.currentLookAt.copy(lookTarget);
-    this.applyLevelLook(camera, idealCam, lookTarget);
+    this.applyLevelLook(camera, clippedCam, lookTarget);
     this.cameraInitialized = true;
   }
 
-  public switchCharacter(camera: THREE.PerspectiveCamera, yaw: number, pitch: number): CharacterId {
+  public switchCharacter(
+    camera: THREE.PerspectiveCamera,
+    yaw: number,
+    pitch: number,
+    collision?: CollisionWorld
+  ): CharacterId {
     const prev = this.getActive();
     if (prev && prev.oneShotTimer > 0) {
       prev.oneShotTimer = 0;
@@ -256,7 +267,8 @@ export class CharacterController {
     this.activeId = this.activeId === 'guy' ? 'girl' : 'guy';
     const next = this.getActive();
     if (next) {
-      this.snapCameraBehindActive(camera, next.yaw, pitch);
+      next.root.visible = true;
+      this.snapCameraBehindActive(camera, next.yaw, pitch, collision);
       void yaw;
     }
     return this.activeId;
@@ -380,7 +392,15 @@ export class CharacterController {
             : 'Walk';
         this.playClip(active, clip, true);
       } else {
-        this.playClip(active, 'Idle', true);
+        const holdClip =
+          active.equippedHandItem !== 'none'
+            ? active.actions.has('HoldFork') && active.equippedHandItem === 'fork'
+              ? 'HoldFork'
+              : active.actions.has('HoldItem')
+                ? 'HoldItem'
+                : 'Idle'
+            : 'Idle';
+        this.playClip(active, holdClip, true);
       }
     }
 

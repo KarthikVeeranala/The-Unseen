@@ -593,10 +593,15 @@ export class FirstContactDirector {
       actors.guy.inventory.flashlight = true;
       actors.guy.composure = 0.62;
       actors.guy.yaw = -Math.PI * 0.5;
+      // Stage GIRL visibly in Hallway_Lobby waiting so GUY can walk up to her
+      actors.girl.root.visible = true;
+      actors.girl.position.set(0.35, 0, 0.85);
+      actors.girl.yaw = Math.PI;
+      actors.girl.root.rotation.y = actors.girl.yaw;
       this.characters.activeId = 'guy';
       this.perspectives.apply('guy', actors.guy.flashlightSpot, this.getCamera());
       this.setCameraAim(actors.guy.yaw, -0.05);
-      this.characters.snapCameraBehindActive(this.getCamera(), actors.guy.yaw, -0.05);
+      this.characters.snapCameraBehindActive(this.getCamera(), actors.guy.yaw, -0.05, this.collision);
 
       this.hud.setCharacter('guy');
       this.hud.setComposure(actors.guy.composure);
@@ -631,7 +636,7 @@ export class FirstContactDirector {
 
     const camForward = new THREE.Vector3();
     this.getCamera().getWorldDirection(camForward);
-    this.perspectives.update(elapsed, active.position, camForward);
+    this.perspectives.update(elapsed, active.position, camForward, dt);
 
     this.radio.update(
       elapsed,
@@ -684,9 +689,9 @@ export class FirstContactDirector {
       }
     }
 
-    // Trigger Scene 2 Hallway Reunion once GUY exits Door_South2 into central Hallway_Lobby
+    // Trigger Scene 2 Hallway Reunion only once GUY gets close enough to GIRL in Hallway_Lobby
     if (this.phase === 'GUY_EXIT_TO_HALLWAY' && !this.reunionTriggered && active.id === 'guy') {
-      if (active.position.x < 3.5 && active.position.z < 7.8) {
+      if (Math.hypot(active.position.x - 0.35, active.position.z - 0.85) < 3.1) {
         this.reunionTriggered = true;
         void this.playHallwayReunion(env);
       }
@@ -1058,7 +1063,7 @@ export class FirstContactDirector {
     this.interactLocked = true;
     this.companion.frozen = true;
     this.hud.setSwitchStatus('guy', 0, false);
-    this.hud.setCinematicBars(true);
+    this.hud.setCinematicBars(false);
 
     // Stage GUY & GIRL in open center Hallway_Lobby for First-Person Reunion Cinematic
     actors.guy.position.set(-0.2, 0, 2.2);
@@ -1229,6 +1234,7 @@ export class FirstContactDirector {
 
     await this.waitMs(1100);
     if (token !== this.runToken) return;
+    void this.audio.playSfx('/assets/audio/oga_static_ScatterNoise1.mp3', 0.95, 0.76);
     this.audio.playPaperSfx();
     await this.audio.playVoice(
       '/assets/audio/voices/bark_girl_lure.wav',

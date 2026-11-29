@@ -117,7 +117,7 @@ export class SceneLoader {
     }
 
     // 2. Register walls & solid obstacles into AABB CollisionWorld (leaf meshes only for furniture so rooms stay walkable)
-    const wallKeywords = ['Walls', 'Barricades', 'Upper_Door_Chair_Barricade'];
+    const wallKeywords = ['Walls', 'Wall_', 'Barricades', 'Upper_Door_Chair_Barricade'];
     const obstacleKeywords = [
       'Student_Seating',
       'Teacher_Desk',
@@ -126,6 +126,8 @@ export class SceneLoader {
       'Flashlight_Table',
       'Cabinet_01',
       'Cabinet_02',
+      'Cabinet_Tall',
+      'Cabinet_Short',
       'TV_Cart',
       'Waiting_Chair',
       'Main_Entrance_Closed',
@@ -134,10 +136,21 @@ export class SceneLoader {
 
     root.traverse((obj) => {
       const name = obj.name || '';
-      if (wallKeywords.some((k) => name.startsWith(k) || name === k)) {
+      if (wallKeywords.some((k) => name.startsWith(k) || name === k) && !name.includes('Doorway')) {
         collision.addWallMesh(obj);
       }
       const isMesh = (obj as THREE.Mesh).isMesh;
+      const isCabinetDoor = name.startsWith('Cabinet_Tall') || name.startsWith('Cabinet_Short');
+      if (isMesh && isCabinetDoor) {
+        const cBox = new THREE.Box3().setFromObject(obj);
+        const cc = new THREE.Vector3();
+        cBox.getCenter(cc);
+        // Remove hallway/doorway-blocking cabinets so players never walk through or get stuck
+        if (Math.abs(cc.x) < 4.8) {
+          obj.visible = false;
+          return;
+        }
+      }
       const isStaticGroup =
         (name.startsWith('Wall_') && !name.includes('Wall_Doorway')) ||
         name.startsWith('Lower_Bypass') ||

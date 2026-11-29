@@ -35,6 +35,7 @@ export class PerspectiveLayers {
   private transPerspective = false;
   private wallSnappables: Array<{ mesh: THREE.Mesh; dir: THREE.Vector3 }> = [];
   private ashDustPoints: THREE.Points | null = null;
+  private silhouetteMixers: THREE.AnimationMixer[] = [];
 
   public constructor(private scene: THREE.Scene) {
     this.guyGroup.name = 'Perspective_Layer1_GUY_Abandonment';
@@ -193,11 +194,11 @@ export class PerspectiveLayers {
     g.position.copy(pos);
     g.rotation.y = yaw;
 
-    // Concentric acoustic echo rings on the floor (replaces basic cylinder shapes)
+    // Concentric acoustic echo rings on the floor (grey ash tone, NOT blue)
     const ringMat = new THREE.MeshBasicMaterial({
-      color: 0x7a9bb8,
+      color: 0x8d9198,
       transparent: true,
-      opacity: opacity * 0.85,
+      opacity: opacity * 0.78,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
@@ -266,14 +267,19 @@ export class PerspectiveLayers {
     }
   }
 
-  public attachRealPerspectiveModels(guyModel: THREE.Group, curseModel?: THREE.Group): void {
-    // Populate GUY's ash echoes with real SkeletonUtils-cloned guy.glb silhouettes (never shares live bones)
+  public attachRealPerspectiveModels(
+    guyModel: THREE.Group,
+    guyIdleClip?: THREE.AnimationClip,
+    girlModel?: THREE.Group,
+    girlIdleClip?: THREE.AnimationClip
+  ): void {
+    // Populate GUY's ash echoes with real SkeletonUtils-cloned guy.glb silhouettes playing Idle in GREY
     this.ashPresences.forEach((a) => {
       const clone = SkeletonUtils.clone(guyModel) as THREE.Group;
       const ghostMat = new THREE.MeshBasicMaterial({
-        color: 0x8aa2b8,
+        color: 0x8e9298,
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.30,
         depthWrite: false,
       });
       clone.traverse((o) => {
@@ -281,30 +287,48 @@ export class PerspectiveLayers {
           (o as THREE.Mesh).material = ghostMat;
         }
       });
+      if (guyIdleClip) {
+        const m = new THREE.AnimationMixer(clone);
+        m.clipAction(guyIdleClip).play();
+        m.update(Math.random() * 2.0);
+        this.silhouetteMixers.push(m);
+      }
       a.group.add(clone);
       a.mats.push(ghostMat);
-      a.baseOpacities.push(0.28);
+      a.baseOpacities.push(0.30);
     });
 
-    // Populate GIRL's paranoia watchers with real SkeletonUtils-cloned curse.glb silhouettes + crimson rim light
-    if (curseModel) {
-      this.watchers.forEach((w) => {
-        const clone = SkeletonUtils.clone(curseModel) as THREE.Group;
-        const darkMat = new THREE.MeshBasicMaterial({
-          color: 0x050203,
-          transparent: true,
-          opacity: 0.94,
-        });
-        clone.traverse((o) => {
-          if ((o as THREE.Mesh).isMesh) {
-            (o as THREE.Mesh).material = darkMat;
-          }
-        });
-        const rim = new THREE.PointLight(0xdc1428, 0.95, 3.4, 1.8);
-        rim.position.set(0, 1.45, 0.35);
-        w.mesh.add(clone, rim);
+    // Populate GIRL's paranoia watchers with fully BLACK human figures (girl/guy) + glowing RED EYES
+    const watcherSource = girlModel ?? guyModel;
+    const watcherClip = girlModel ? girlIdleClip : guyIdleClip;
+    this.watchers.forEach((w, idx) => {
+      const src = idx % 2 === 0 ? watcherSource : guyModel;
+      const clip = idx % 2 === 0 ? watcherClip : guyIdleClip;
+      const clone = SkeletonUtils.clone(src) as THREE.Group;
+      const blackMat = new THREE.MeshBasicMaterial({
+        color: 0x020203,
       });
-    }
+      clone.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) {
+          (o as THREE.Mesh).material = blackMat;
+        }
+      });
+      if (clip) {
+        const m = new THREE.AnimationMixer(clone);
+        m.clipAction(clip).play();
+        m.update(Math.random() * 2.0);
+        this.silhouetteMixers.push(m);
+      }
+
+      // Glowing crimson eyes staring directly at GIRL
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff1426 });
+      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.017, 6, 6), eyeMat);
+      const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.017, 6, 6), eyeMat);
+      eyeL.position.set(-0.038, 1.56, 0.115);
+      eyeR.position.set(0.038, 1.56, 0.115);
+
+      w.mesh.add(clone, eyeL, eyeR);
+    });
   }
 
   private addDoorwayWatcher(pos: THREE.Vector3): void {
@@ -396,11 +420,11 @@ export class PerspectiveLayers {
     }
 
     if (isGuy) {
-      // Cold desolate slate-ash emptiness (Abandonment)
-      this.scene.background = new THREE.Color(0x070b11);
-      this.scene.fog = new THREE.FogExp2(0x0c141f, 0.088);
+      // Cold desolate ash-grey emptiness (NO blue tint)
+      this.scene.background = new THREE.Color(0x07080a);
+      this.scene.fog = new THREE.FogExp2(0x0e1013, 0.088);
       if (activeFlashlight) {
-        activeFlashlight.color.setHex(0xd6e0eb);
+        activeFlashlight.color.setHex(0xe2e2e0);
         activeFlashlight.angle = Math.PI * 0.25;
         activeFlashlight.penumbra = 0.72;
       }
@@ -424,7 +448,10 @@ export class PerspectiveLayers {
     }
   }
 
-  public update(elapsed: number, activePos: THREE.Vector3, camForward?: THREE.Vector3): void {
+  public update(elapsed: number, activePos: THREE.Vector3, camForward?: THREE.Vector3, dt = 0.016): void {
+    for (const m of this.silhouetteMixers) {
+      m.update(dt);
+    }
     if (this.currentId === 'guy' || this.transPerspective) {
       // Pointing ash-souls orient toward GUY and fade into empty air when approached
       for (const a of this.ashPresences) {

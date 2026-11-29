@@ -180,7 +180,9 @@ class GameMain {
         this.attachHandPropsToActors();
         this.perspectives.attachRealPerspectiveModels(
           this.characters.actors.guy.model,
-          this.env.curseActor?.root
+          this.characters.actors.guy.actions.get('Idle')?.getClip(),
+          this.characters.actors.girl.model,
+          this.characters.actors.girl.actions.get('Idle')?.getClip()
         );
       }
 
@@ -362,8 +364,12 @@ class GameMain {
     const prev = this.characters.getActive();
     if (prev) prev.yaw = this.yaw;
 
-    const nextId = this.characters.switchCharacter(this.camera, this.yaw, this.pitch);
+    const nextId = this.characters.switchCharacter(this.camera, this.yaw, this.pitch, this.collision);
     const next = this.characters.getActive();
+    if (next) {
+      this.yaw = next.yaw;
+      this.pitch = -0.05;
+    }
     if (next) {
       this.yaw = next.yaw;
       this.psycheHud.setCharacter(nextId);
