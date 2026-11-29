@@ -206,6 +206,7 @@ class GameMain {
       this.psycheHud.setComposure(next.composure);
       this.psycheHud.setInventory(next.inventory);
     }
+    this.companion.resetLook();
     this.companion.notifyDialogueBeat(0.3);
     this.switchCooldown = 2.5;
     this.psycheHud.setSwitchStatus(nextId, this.switchCooldown);
@@ -218,7 +219,7 @@ class GameMain {
     // 1. Check nearby Room_101 Flashlight prop pickup
     if (this.env.flashlight && this.env.flashlight.visible) {
       const fPos = this.env.flashlight.position;
-      if (Math.hypot(fPos.x - active.position.x, fPos.z - active.position.z) < 2.1) {
+      if (Math.hypot(fPos.x - active.position.x, fPos.z - active.position.z) < 2.2) {
         this.env.flashlight.visible = false;
         active.inventory.flashlight = true;
         active.flashlightEnabled = true;
@@ -233,7 +234,7 @@ class GameMain {
 
     // 2. Check nearest Door
     let best = null as typeof this.env.doors[number] | null;
-    let bestDist = 2.6;
+    let bestDist = 3.0;
     for (const d of this.env.doors) {
       const dist = Math.hypot(d.position.x - active.position.x, d.position.z - active.position.z);
       if (dist < bestDist) {

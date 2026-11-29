@@ -19,9 +19,18 @@ export class CompanionAI {
   private headYaw = 0;
   private headPitch = 0;
   private idleLookTimer = 3.5;
+  private lastBaseQuats = new Map<string, THREE.Quaternion>();
+  private lastPostQuats = new Map<string, THREE.Quaternion>();
 
   public notifyDialogueBeat(delaySec = 0.32): void {
     this.reactionDelay = delaySec;
+  }
+
+  public resetLook(): void {
+    this.headYaw = 0;
+    this.headPitch = 0;
+    this.lastBaseQuats.clear();
+    this.lastPostQuats.clear();
   }
 
   public update(
@@ -137,26 +146,35 @@ export class CompanionAI {
 
     const worldTargetYaw = Math.atan2(-vx, -vz);
     const localRelYaw = normalizeAngle(worldTargetYaw - companion.yaw);
-    const clampedYaw = Math.max(-0.61, Math.min(0.61, localRelYaw)); // +-35 deg clamp
-    const clampedPitch = Math.max(-0.28, Math.min(0.28, (this.lookTarget.y - 1.5) / Math.max(1, horizDist)));
+    // Strict +/-22 deg subtle natural head turn only (never behind shoulders!)
+    const clampedYaw = Math.max(-0.38, Math.min(0.38, localRelYaw));
+    const clampedPitch = Math.max(-0.22, Math.min(0.22, (this.lookTarget.y - 1.5) / Math.max(1, horizDist)));
 
     const rate = 1 - Math.exp(-6.5 * dt);
     this.headYaw += (clampedYaw - this.headYaw) * rate;
     this.headPitch += (clampedPitch - this.headPitch) * rate;
 
-    // Transform world UP into each bone's parent space so any skeleton rig
-    // (+X bone-up UE5 guy.glb or +Y bone-up Blender girl.glb) rotates levelly.
-    companion.root.updateMatrixWorld(true);
-    const rotateBoneWorldUp = (bone: THREE.Object3D | null, angle: number) => {
-      if (!bone || !bone.parent || Math.abs(angle) < 1e-4) return;
+    // Rotate ONLY headBone gently around true parent-space world UP so neck_01 stays sealed inside collar
+    const head = companion.headBone;
+    if (!head || !head.parent) return;
+
+    // Anti-accumulation guard: if mixer did not overwrite head.quaternion this tick, restore base pose first.
+    const prevPost = this.lastPostQuats.get(companion.id);
+    const prevBase = this.lastBaseQuats.get(companion.id);
+    if (prevPost && prevBase && head.quaternion.angleTo(prevPost) < 1e-4) {
+      head.quaternion.copy(prevBase);
+    }
+    this.lastBaseQuats.set(companion.id, head.quaternion.clone());
+
+    if (Math.abs(this.headYaw) > 1e-4) {
+      companion.root.updateMatrixWorld(true);
       const parentQuat = new THREE.Quaternion();
-      bone.parent.getWorldQuaternion(parentQuat);
+      head.parent.getWorldQuaternion(parentQuat);
       const localUp = new THREE.Vector3(0, 1, 0).applyQuaternion(parentQuat.invert()).normalize();
-      const qDelta = new THREE.Quaternion().setFromAxisAngle(localUp, angle);
-      bone.quaternion.premultiply(qDelta);
-    };
-    rotateBoneWorldUp(companion.neckBone, this.headYaw * 0.4);
-    rotateBoneWorldUp(companion.headBone, this.headYaw * 0.6);
+      const qDelta = new THREE.Quaternion().setFromAxisAngle(localUp, this.headYaw * 0.72);
+      head.quaternion.premultiply(qDelta);
+    }
+    this.lastPostQuats.set(companion.id, head.quaternion.clone());
   }
 
   private dampYaw(current: number, target: number, speed: number, dt: number): number {

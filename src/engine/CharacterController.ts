@@ -234,18 +234,18 @@ export class CharacterController {
     }
 
     this.dodgeVelocity.copy(dir).multiplyScalar(5.4);
-    this.dodgeActiveTimer = 0.34;
+    this.dodgeActiveTimer = 0.36;
     this.dodgeCooldown = 1.05;
-    this.playOneShot(active, 'Dodge', 0.45);
+    this.playOneShot(active, 'Dodge', 0.68, 1.55);
     return true;
   }
 
-  public playOneShot(actor: ActorRig, clipName: string, lockSec?: number): void {
+  public playOneShot(actor: ActorRig, clipName: string, lockSec?: number, timeScale = 1.1): void {
     const act = actor.actions.get(clipName) ?? actor.actions.get('Interact');
     if (!act) return;
     const duration = lockSec ?? Math.max(0.35, Math.min(2.2, act.getClip().duration));
     actor.oneShotTimer = duration;
-    this.playClip(actor, act.getClip().name, false, 1.1);
+    this.playClip(actor, act.getClip().name, false, timeScale);
   }
 
   public playClip(actor: ActorRig, clipName: string, loop: boolean, timeScale = 1.0): void {
