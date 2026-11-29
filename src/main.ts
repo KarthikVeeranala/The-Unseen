@@ -88,6 +88,8 @@ class GameMain {
       },
       () => this.audio.playPaperSfx()
     );
+    this.audio.onUnlockChange = (unlocked) => this.menu.setSoundUnlocked(unlocked);
+    this.menu.setSoundUnlocked(this.audio.isUnlocked());
 
     this.setupLighting();
     this.applyGraphicsSettings();
@@ -121,24 +123,71 @@ class GameMain {
   }
 
   private async initScene(): Promise<void> {
-    this.env = await this.loader.loadSchool(this.scene, this.collision);
-    await this.radio.spawnInRoom204(this.scene, new GLTFLoader());
-    await this.characters.loadBoth(this.scene);
-    this.characters.setVisible(false);
-    this.assetsReady = true;
-    if (this.inGame) {
-      void this.director.beginStory();
+    this.menu.setLoadProgress(0.05, 'LOADING SCHOOL ARCHITECTURE...');
+    let schoolFraction = 0;
+    let charsDone = false;
+    const syncProgress = (label: string) => {
+      const total = 0.05 + schoolFraction * 0.72 + (charsDone ? 0.18 : 0);
+      this.menu.setLoadProgress(total, label);
+    };
+
+    try {
+      const [schoolRes, , charsRes] = await Promise.allSettled([
+        this.loader.loadSchool(this.scene, this.collision, (p, label) => {
+          schoolFraction = p;
+          syncProgress(label);
+        }),
+        this.radio.spawnInRoom204(this.scene, new GLTFLoader()),
+        this.characters.loadBoth(this.scene).then((actors) => {
+          charsDone = true;
+          syncProgress('STAGING PROTAGONISTS...');
+          return actors;
+        }),
+      ]);
+
+      if (schoolRes.status === 'fulfilled') {
+        this.env = schoolRes.value;
+      } else {
+        console.error('School load error:', schoolRes.reason);
+      }
+      if (charsRes.status === 'rejected') {
+        console.error('Character load error:', charsRes.reason);
+      }
+
+      this.characters.setVisible(false);
+      void this.audio.prefetchCoreGameplay();
+      this.assetsReady = Boolean(this.env && this.characters.actors);
+
+      if (this.assetsReady) {
+        this.menu.setLoadProgress(1, 'GROUNDS READY');
+        if (this.inGame) {
+          this.menu.hideLoadingOverlay();
+          this.titleDiorama.setActive(false);
+          void this.director.beginStory();
+        }
+      } else {
+        this.menu.setLoadProgress(1, 'LOAD FAILED — PLEASE REFRESH');
+      }
+    } catch (err) {
+      console.error('initScene fatal error:', err);
+      this.menu.setLoadProgress(1, 'LOAD FAILED — PLEASE REFRESH');
     }
   }
 
   private startGame(): void {
+    void this.audio.ensureUnlocked();
     this.inGame = true;
     this.audio.setTitleMode(false);
-    this.titleDiorama.setActive(false);
     this.camera.fov = 60;
     this.camera.updateProjectionMatrix();
+
     if (this.assetsReady) {
+      this.menu.hideLoadingOverlay();
+      this.titleDiorama.setActive(false);
       void this.director.beginStory();
+    } else {
+      // Keep waiting cleanly behind the atmospheric loader until all assets finish
+      this.menu.showLoadingOverlay();
     }
   }
 
@@ -286,7 +335,7 @@ class GameMain {
       }
     }
 
-    if (this.inGame && !this.menu.isTitleVisible()) {
+    if (this.inGame && !this.menu.isTitleVisible() && this.assetsReady) {
       if (this.switchCooldown > 0) {
         this.switchCooldown = Math.max(0, this.switchCooldown - dt);
         this.psycheHud.setSwitchStatus(

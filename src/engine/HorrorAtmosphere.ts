@@ -26,6 +26,22 @@ export class HorrorAtmosphere {
     scene.add(this.sharedGroup);
   }
 
+  private withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+      promise.then(
+        (v) => {
+          window.clearTimeout(timer);
+          resolve(v);
+        },
+        (e) => {
+          window.clearTimeout(timer);
+          reject(e);
+        }
+      );
+    });
+  }
+
   public async build(
     schoolRoot: THREE.Group,
     loader: GLTFLoader,
@@ -40,50 +56,64 @@ export class HorrorAtmosphere {
       }
     });
 
-    // 2. Load CC0 decal textures (luminance-keyed so zero black rectangular edges)
-    const [leak1Img, leak2Img, scorchImg, sparkImg, dustImg, sheetTex] = await Promise.all([
-      this.loadImage('/assets/decals/leaking_012a.png'),
-      this.loadImage('/assets/decals/leaking_019c.png'),
-      this.loadImage('/assets/decals/scorch_02.png'),
-      this.loadImage('/assets/decals/spark_03.png'),
-      this.loadImage('/assets/decals/surface_dust_015.png'),
-      this.texLoader.loadAsync('/assets/textures/attendance_sheet.png'),
+    // 2. Load CC0 decal textures fault-tolerantly (luminance-keyed so zero black rectangular edges)
+    const imgResults = await Promise.allSettled([
+      this.withTimeout(this.loadImage('/assets/decals/leaking_012a.png'), 6000, 'leaking_012a'),
+      this.withTimeout(this.loadImage('/assets/decals/leaking_019c.png'), 6000, 'leaking_019c'),
+      this.withTimeout(this.loadImage('/assets/decals/scorch_02.png'), 6000, 'scorch_02'),
+      this.withTimeout(this.loadImage('/assets/decals/spark_03.png'), 6000, 'spark_03'),
+      this.withTimeout(this.loadImage('/assets/decals/surface_dust_015.png'), 6000, 'surface_dust_015'),
+      this.withTimeout(this.texLoader.loadAsync('/assets/textures/attendance_sheet.png'), 6000, 'attendance_sheet'),
     ]);
 
-    const dustTex = this.makeLumaTexture(dustImg, [205, 200, 190], false, 0.42);
-    dustTex.wrapS = THREE.RepeatWrapping;
-    dustTex.wrapT = THREE.RepeatWrapping;
+    const leak1Img = imgResults[0].status === 'fulfilled' ? imgResults[0].value : null;
+    const leak2Img = imgResults[1].status === 'fulfilled' ? imgResults[1].value : null;
+    const scorchImg = imgResults[2].status === 'fulfilled' ? imgResults[2].value : null;
+    const sparkImg = imgResults[3].status === 'fulfilled' ? imgResults[3].value : null;
+    const dustImg = imgResults[4].status === 'fulfilled' ? imgResults[4].value : null;
+    const sheetTex = imgResults[5].status === 'fulfilled' ? imgResults[5].value : null;
 
-    // 3. Settled surface dust across desk tops in Room_101 & corridor barricades
-    this.applySurfaceDust(schoolRoot, dustTex);
-
-    // 4. Subtle wall water-leak stains + ceiling scorch beneath shorted light
-    const leakTex1 = this.makeLumaTexture(leak1Img, [24, 18, 16], true, 0.85);
-    const leakTex2 = this.makeLumaTexture(leak2Img, [24, 18, 16], true, 0.85);
-    const scorchTex = this.makeLumaTexture(scorchImg, [14, 11, 11], false, 0.72);
-    const sparkTex = this.makeLumaTexture(sparkImg, [255, 165, 110], false, 0.95);
-
-    const wallStains = [
-      { x: -1.94, y: 1.55, z: 4.5, ry: Math.PI / 2, map: leakTex1, op: 0.48 },
-      { x: 1.94, y: 1.55, z: 3.9, ry: -Math.PI / 2, map: leakTex2, op: 0.46 },
-    ];
-    for (const ws of wallStains) {
-      const m = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.1, 2.2),
-        new THREE.MeshBasicMaterial({ map: ws.map, transparent: true, opacity: ws.op, depthWrite: false })
-      );
-      m.position.set(ws.x, ws.y, ws.z);
-      m.rotation.y = ws.ry;
-      this.sharedGroup.add(m);
+    const dustTex = dustImg ? this.makeLumaTexture(dustImg, [205, 200, 190], false, 0.42) : null;
+    if (dustTex) {
+      dustTex.wrapS = THREE.RepeatWrapping;
+      dustTex.wrapT = THREE.RepeatWrapping;
+      // 3. Settled surface dust across desk tops in Room_101 & corridor barricades
+      this.applySurfaceDust(schoolRoot, dustTex);
     }
 
-    const scorch = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.5, 1.5),
-      new THREE.MeshBasicMaterial({ map: scorchTex, transparent: true, opacity: 0.62, depthWrite: false })
-    );
-    scorch.rotation.x = Math.PI / 2;
-    scorch.position.set(0.35, 2.95, 4.9);
-    this.sharedGroup.add(scorch);
+    // 4. Subtle wall water-leak stains + ceiling scorch beneath shorted light
+    if (leak1Img) {
+      const leakTex1 = this.makeLumaTexture(leak1Img, [24, 18, 16], true, 0.85);
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.1, 2.2),
+        new THREE.MeshBasicMaterial({ map: leakTex1, transparent: true, opacity: 0.48, depthWrite: false })
+      );
+      m.position.set(-1.94, 1.55, 4.5);
+      m.rotation.y = Math.PI / 2;
+      this.sharedGroup.add(m);
+    }
+    if (leak2Img) {
+      const leakTex2 = this.makeLumaTexture(leak2Img, [24, 18, 16], true, 0.85);
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.1, 2.2),
+        new THREE.MeshBasicMaterial({ map: leakTex2, transparent: true, opacity: 0.46, depthWrite: false })
+      );
+      m.position.set(1.94, 1.55, 3.9);
+      m.rotation.y = -Math.PI / 2;
+      this.sharedGroup.add(m);
+    }
+    if (scorchImg) {
+      const scorchTex = this.makeLumaTexture(scorchImg, [14, 11, 11], false, 0.72);
+      const scorch = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.5, 1.5),
+        new THREE.MeshBasicMaterial({ map: scorchTex, transparent: true, opacity: 0.62, depthWrite: false })
+      );
+      scorch.rotation.x = Math.PI / 2;
+      scorch.position.set(0.35, 2.95, 4.9);
+      this.sharedGroup.add(scorch);
+    }
+
+    const sparkTex = sparkImg ? this.makeLumaTexture(sparkImg, [255, 165, 110], false, 0.95) : null;
 
     // 5. Very dim flickering emergency red lights + faint volumetric shafts + rare spark
     this.addDimFlickerFixture(0.35, 4.9, 1.45, 0.095, 0.0, sparkTex);
@@ -205,24 +235,29 @@ export class HorrorAtmosphere {
   private async placeCuratedSchoolProps(
     loader: GLTFLoader,
     collision: CollisionWorld,
-    sheetTex: THREE.Texture,
-    dustTex: THREE.CanvasTexture
+    sheetTex: THREE.Texture | null,
+    dustTex: THREE.CanvasTexture | null
   ): Promise<void> {
+    const [chairRes, tvRes, clockRes, bellRes] = await Promise.allSettled([
+      this.withTimeout(loader.loadAsync('/assets/props/Chair.glb'), 6000, 'Chair.glb'),
+      this.withTimeout(loader.loadAsync('/assets/props/TV_Cart.glb'), 6000, 'TV_Cart.glb'),
+      this.withTimeout(loader.loadAsync('/assets/props/wall_clock/wall_clock_1k.gltf'), 4500, 'wall_clock'),
+      this.withTimeout(loader.loadAsync('/assets/props/School_Bell.glb'), 6000, 'School_Bell.glb'),
+    ]);
+
     // 1. Overturned chair tucked along right corridor wall (non-blocking)
-    try {
-      const chairGltf = await loader.loadAsync('/assets/props/Chair.glb');
-      const chair = chairGltf.scene;
+    if (chairRes.status === 'fulfilled') {
+      const chair = chairRes.value.scene;
       chair.position.set(1.42, 0.28, 4.45);
       chair.rotation.set(Math.PI * 0.47, 0.55, Math.PI * 0.24);
       this.sharedGroup.add(chair);
-    } catch (e) {
-      console.warn('Chair.glb warning:', e);
+    } else {
+      console.warn('Chair.glb warning:', chairRes.reason);
     }
 
     // 2. Silent TV_Cart outside AV_Records corridor side
-    try {
-      const tvGltf = await loader.loadAsync('/assets/props/TV_Cart.glb');
-      const tv = tvGltf.scene;
+    if (tvRes.status === 'fulfilled') {
+      const tv = tvRes.value.scene;
       tv.position.set(-1.35, 0, 2.8);
       tv.rotation.y = Math.PI * 0.38;
       this.sharedGroup.add(tv);
@@ -236,50 +271,52 @@ export class HorrorAtmosphere {
         active: true,
       });
 
-      const tvDust = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.68, 0.48),
-        new THREE.MeshStandardMaterial({ map: dustTex, transparent: true, opacity: 0.4, depthWrite: false })
-      );
-      tvDust.rotation.x = -Math.PI / 2;
-      tvDust.position.set(-1.35, 0.86, 2.8);
-      this.sharedGroup.add(tvDust);
-    } catch (e) {
-      console.warn('TV_Cart.glb warning:', e);
+      if (dustTex) {
+        const tvDust = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.68, 0.48),
+          new THREE.MeshStandardMaterial({ map: dustTex, transparent: true, opacity: 0.4, depthWrite: false })
+        );
+        tvDust.rotation.x = -Math.PI / 2;
+        tvDust.position.set(-1.35, 0.86, 2.8);
+        this.sharedGroup.add(tvDust);
+      }
+    } else {
+      console.warn('TV_Cart.glb warning:', tvRes.reason);
     }
 
     // 3. Stopped Poly Haven CC0 wall clock above north corridor doorway
-    try {
-      const clockGltf = await loader.loadAsync('/assets/props/wall_clock/wall_clock_1k.gltf');
-      const clk = clockGltf.scene;
+    if (clockRes.status === 'fulfilled') {
+      const clk = clockRes.value.scene;
       clk.position.set(0.35, 2.28, 1.0);
       clk.scale.setScalar(1.3);
       this.sharedGroup.add(clk);
-    } catch (e) {
-      console.warn('wall_clock warning:', e);
+    } else {
+      console.warn('wall_clock warning:', clockRes.reason);
     }
 
     // 4. Upper hallway School_Bell
-    try {
-      const bellGltf = await loader.loadAsync('/assets/props/School_Bell.glb');
-      const bell = bellGltf.scene;
+    if (bellRes.status === 'fulfilled') {
+      const bell = bellRes.value.scene;
       bell.position.set(-1.88, 2.35, 4.6);
       bell.rotation.y = Math.PI / 2;
       bell.scale.setScalar(1.35);
       this.sharedGroup.add(bell);
-    } catch (e) {
-      console.warn('School_Bell.glb warning:', e);
+    } else {
+      console.warn('School_Bell.glb warning:', bellRes.reason);
     }
 
     // 5. Four scattered attendance sheets on corridor tiles
-    for (let p = 0; p < 4; p++) {
-      const page = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.24, 0.32),
-        new THREE.MeshStandardMaterial({ map: sheetTex, roughness: 0.94, side: THREE.DoubleSide })
-      );
-      page.rotation.x = -Math.PI / 2;
-      page.rotation.z = p * 0.95 - 0.35;
-      page.position.set(-0.2 + (p % 2) * 0.34, 0.012 + p * 0.001, 5.15 - p * 0.38);
-      this.sharedGroup.add(page);
+    if (sheetTex) {
+      for (let p = 0; p < 4; p++) {
+        const page = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.24, 0.32),
+          new THREE.MeshStandardMaterial({ map: sheetTex, roughness: 0.94, side: THREE.DoubleSide })
+        );
+        page.rotation.x = -Math.PI / 2;
+        page.rotation.z = p * 0.95 - 0.35;
+        page.position.set(-0.2 + (p % 2) * 0.34, 0.012 + p * 0.001, 5.15 - p * 0.38);
+        this.sharedGroup.add(page);
+      }
     }
   }
 

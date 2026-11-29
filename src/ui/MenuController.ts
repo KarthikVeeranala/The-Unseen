@@ -25,6 +25,12 @@ function iconSvg(iconNode: Parameters<typeof createElement>[0]): string {
 export class MenuController {
   private root: HTMLElement;
   private titleEl!: HTMLDivElement;
+  private soundCueEl!: HTMLDivElement;
+  private titleLoadEl!: HTMLSpanElement;
+  private loadingOverlayEl!: HTMLDivElement;
+  private loadingFillEl!: HTMLDivElement;
+  private loadingStageEl!: HTMLSpanElement;
+  private loadingPctEl!: HTMLSpanElement;
   private modalEl!: HTMLDivElement;
   private modalCardEl!: HTMLDivElement;
   private modalBorderSvg!: SVGSVGElement;
@@ -105,11 +111,28 @@ export class MenuController {
               ${iconSvg(Film)}<span class="nav-label">Credits</span>
             </button>
           </nav>
+
+          <div class="title-sound-cue" id="title-sound-cue">
+            ${iconSvg(Volume2)}<span>Click anywhere on screen to wake title audio</span>
+          </div>
         </div>
 
         <div class="title-footer">
-          <span>HEADPHONES RECOMMENDED</span>
-          <span>DEVELOPED BY KARTHIK V</span>
+          <span class="title-load-status" id="title-load-status">PREPARING SCHOOL GROUNDS...</span>
+          <span>HEADPHONES RECOMMENDED • DEVELOPED BY KARTHIK V</span>
+        </div>
+      </div>
+
+      <div class="loading-overlay hidden" id="loading-overlay">
+        <div class="loading-box">
+          <p class="loading-kicker">CASE FILE // FIRST CONTACT</p>
+          <h2 class="loading-heading">ENTERING ROOM 101</h2>
+          <div class="loading-track"><div class="loading-fill" id="loading-fill"></div></div>
+          <div class="loading-meta">
+            <span id="loading-stage">STAGING CLASSROOMS...</span>
+            <span id="loading-pct">0%</span>
+          </div>
+          <p class="loading-whisper">"wait until the register settles..."</p>
         </div>
       </div>
 
@@ -192,6 +215,12 @@ export class MenuController {
     `;
 
     this.titleEl = this.root.querySelector('#title-screen') as HTMLDivElement;
+    this.soundCueEl = this.root.querySelector('#title-sound-cue') as HTMLDivElement;
+    this.titleLoadEl = this.root.querySelector('#title-load-status') as HTMLSpanElement;
+    this.loadingOverlayEl = this.root.querySelector('#loading-overlay') as HTMLDivElement;
+    this.loadingFillEl = this.root.querySelector('#loading-fill') as HTMLDivElement;
+    this.loadingStageEl = this.root.querySelector('#loading-stage') as HTMLSpanElement;
+    this.loadingPctEl = this.root.querySelector('#loading-pct') as HTMLSpanElement;
     this.modalEl = this.root.querySelector('#menu-modal') as HTMLDivElement;
     this.modalCardEl = this.root.querySelector('#dossier-card') as HTMLDivElement;
     this.modalBorderSvg = this.root.querySelector('#dossier-border-svg') as unknown as SVGSVGElement;
@@ -310,12 +339,33 @@ export class MenuController {
 
   public showTitle(): void {
     this.titleEl.classList.remove('hidden');
+    this.hideLoadingOverlay();
     this.onReturnToTitle?.();
   }
 
   public hideTitle(): void {
     this.titleEl.classList.add('hidden');
     for (const ann of this.navAnnotations) ann.hide();
+  }
+
+  public setSoundUnlocked(unlocked: boolean): void {
+    this.soundCueEl.classList.toggle('unlocked', unlocked);
+  }
+
+  public setLoadProgress(fraction: number, stageLabel: string): void {
+    const pct = Math.max(0, Math.min(100, Math.round(fraction * 100)));
+    this.loadingFillEl.style.width = `${pct}%`;
+    this.loadingPctEl.textContent = `${pct}%`;
+    this.loadingStageEl.textContent = stageLabel;
+    this.titleLoadEl.textContent = pct >= 100 ? 'GROUNDS READY' : `${stageLabel} ${pct}%`;
+  }
+
+  public showLoadingOverlay(): void {
+    this.loadingOverlayEl.classList.remove('hidden');
+  }
+
+  public hideLoadingOverlay(): void {
+    this.loadingOverlayEl.classList.add('hidden');
   }
 
   public isTitleVisible(): boolean {

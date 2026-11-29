@@ -22,12 +22,19 @@ export class SceneLoader {
 
   public async loadSchool(
     scene: THREE.Scene,
-    collision: CollisionWorld
+    collision: CollisionWorld,
+    onProgress?: (fraction: number, label: string) => void
   ): Promise<LoadedSchoolEnvironment> {
-    const gltf = await this.loader.loadAsync('/assets/School_Layout.glb');
+    onProgress?.(0.1, 'LOADING SCHOOL ARCHITECTURE...');
+    const gltf = await this.loader.loadAsync('/assets/School_Layout.glb', (ev) => {
+      if (ev.total > 0) {
+        onProgress?.(0.1 + (ev.loaded / ev.total) * 0.55, 'LOADING SCHOOL ARCHITECTURE...');
+      }
+    });
     const root = gltf.scene;
     scene.add(root);
 
+    onProgress?.(0.7, 'BUILDING COLLISION & ATMOSPHERE...');
     const roomLights: THREE.PointLight[] = [];
     const mixer = new THREE.AnimationMixer(root);
 
@@ -96,16 +103,20 @@ export class SceneLoader {
 
     this.extractLeafWallColliders(root, collision);
 
-    // 3. Dynamically inject Locker.glb (animated via Locker_Open_Close), Flashlight.glb & School_key_203.glb
-    const { lockers, lockerMixers, flashlight, flashlightBeacon, schoolKey203 } =
-      await this.placeProps(scene, collision);
-
-    // 4. Bind interactive doors (Door_North*, Door_South*) + Door_AnimatedAction clips
+    // 3. Bind interactive doors & load props + horror atmosphere in parallel
     const doors = this.bindDoors(root, gltf.animations, mixer, collision);
-
-    // 5. Shared persistent horror details (dim flicker lights, surface dust, curated school props)
     const atmosphere = new HorrorAtmosphere(scene);
-    await atmosphere.build(root, this.loader, collision);
+
+    onProgress?.(0.82, 'PLACING ROOM PROPS & ATMOSPHERE...');
+    const [propsRes] = await Promise.all([
+      this.placeProps(scene, collision),
+      atmosphere.build(root, this.loader, collision).catch((err) => {
+        console.warn('HorrorAtmosphere non-fatal warning:', err);
+      }),
+    ]);
+
+    const { lockers, lockerMixers, flashlight, flashlightBeacon, schoolKey203 } = propsRes;
+    onProgress?.(1.0, 'SCHOOL READY');
 
     return {
       root,
@@ -235,9 +246,15 @@ export class SceneLoader {
     let flashlightBeacon: THREE.Group | null = null;
     let schoolKey203: THREE.Object3D | null = null;
 
+    const [lockerRes, flashRes, keyRes] = await Promise.allSettled([
+      this.loader.loadAsync('/assets/props/Locker.glb'),
+      this.loader.loadAsync('/assets/props/Flashlight.glb'),
+      this.loader.loadAsync('/assets/props/School_key_203.glb'),
+    ]);
+
     // 3 Hallway Lockers with independent Locker_Open_Close animation mixers
-    try {
-      const lockerGltf = await this.loader.loadAsync('/assets/props/Locker.glb');
+    if (lockerRes.status === 'fulfilled') {
+      const lockerGltf = lockerRes.value;
       const clip = lockerGltf.animations.find((a) => a.name === 'Locker_Open_Close') ?? lockerGltf.animations[0];
       const zSlots = [3.3, 4.05, 4.8];
 
@@ -277,14 +294,13 @@ export class SceneLoader {
           },
         });
       });
-    } catch (err) {
-      console.warn('Locker.glb load warning:', err);
+    } else {
+      console.warn('Locker.glb load warning:', lockerRes.reason);
     }
 
-    // Flashlight prop relocated to Room_101 desk (Desk_00123) + GTA-style objective marker
-    try {
-      const flashGltf = await this.loader.loadAsync('/assets/props/Flashlight.glb');
-      flashlight = flashGltf.scene;
+    // Flashlight prop relocated to Room_101 desk (Desk_00123) + subtle objective marker
+    if (flashRes.status === 'fulfilled') {
+      flashlight = flashRes.value.scene;
       this.enforceNearestTextures(flashlight);
       flashlight.position.set(10.42, 0.80, 8.93);
       flashlight.rotation.y = Math.PI * 0.22;
@@ -294,21 +310,20 @@ export class SceneLoader {
       flashlightBeacon = this.createCheckpointBeacon(10.42, 8.93);
       flashlightBeacon.visible = false;
       scene.add(flashlightBeacon);
-    } catch (err) {
-      console.warn('Flashlight.glb load warning:', err);
+    } else {
+      console.warn('Flashlight.glb load warning:', flashRes.reason);
     }
 
     // Room 102 key prop placed in Principal_Office (revealed during Stage 1)
-    try {
-      const keyGltf = await this.loader.loadAsync('/assets/props/School_key_203.glb');
-      schoolKey203 = keyGltf.scene;
+    if (keyRes.status === 'fulfilled') {
+      schoolKey203 = keyRes.value.scene;
       this.enforceNearestTextures(schoolKey203);
       schoolKey203.position.set(-11.8, 0.83, -8.4);
       schoolKey203.scale.setScalar(1.4);
       schoolKey203.visible = false;
       scene.add(schoolKey203);
-    } catch (err) {
-      console.warn('School_key_203.glb load warning:', err);
+    } else {
+      console.warn('School_key_203.glb load warning:', keyRes.reason);
     }
 
     return { lockers, lockerMixers, flashlight, flashlightBeacon, schoolKey203 };

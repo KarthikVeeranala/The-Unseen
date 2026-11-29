@@ -33,6 +33,8 @@ export class AudioManager {
   private sfxGain: GainNode | null = null;
   private voiceGain: GainNode | null = null;
   private buffers = new Map<string, AudioBuffer>();
+  private rawCache = new Map<string, ArrayBuffer>();
+  private inflightRaw = new Map<string, Promise<ArrayBuffer | null>>();
   private settings: SettingsStore;
   private hud: PsycheHud;
 
@@ -40,6 +42,7 @@ export class AudioManager {
   private titleDaisySrc: AudioBufferSourceNode | null = null;
   private titleDaisyGain: GainNode | null = null;
   private titleDroneOsc: OscillatorNode | null = null;
+  private titleDroneHarmonic: OscillatorNode | null = null;
   private titleDroneGain: GainNode | null = null;
 
   private roomDaisySrc: AudioBufferSourceNode | null = null;
@@ -52,17 +55,26 @@ export class AudioManager {
   private activeVoiceTimer: number | null = null;
   private stepToggle = false;
   private unlocked = false;
+  public onUnlockChange?: (unlocked: boolean) => void;
 
   public constructor(settings: SettingsStore, hud: PsycheHud) {
     this.settings = settings;
     this.hud = hud;
     this.settings.subscribe(() => this.applyVolumes());
 
+    // Pre-fetch title song immediately (doesn't require AudioContext user gesture)
+    void this.prefetch('/assets/audio/daisy_bell.ogg');
+
     const unlock = () => {
       void this.ensureUnlocked();
     };
     window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('click', unlock, { passive: true });
     window.addEventListener('keydown', unlock, { passive: true });
+  }
+
+  public isUnlocked(): boolean {
+    return this.unlocked;
   }
 
   public async ensureUnlocked(): Promise<void> {
@@ -87,6 +99,7 @@ export class AudioManager {
     }
     if (!this.unlocked && this.ctx.state === 'running') {
       this.unlocked = true;
+      this.onUnlockChange?.(true);
       if (this.titleActive) {
         void this.startTitleAmbience();
       }
@@ -102,29 +115,67 @@ export class AudioManager {
     this.voiceGain.gain.setTargetAtTime(s.muteVoice ? 0 : s.voiceVolume, now, 0.04);
   }
 
+  public prefetch(url: string): Promise<ArrayBuffer | null> {
+    const existing = this.rawCache.get(url);
+    if (existing) return Promise.resolve(existing);
+    const pending = this.inflightRaw.get(url);
+    if (pending) return pending;
+
+    const task = (async () => {
+      try {
+        const apiUrl = `/api/audio-asset?path=${encodeURIComponent(url)}`;
+        let res: Response;
+        try {
+          res = await fetch(apiUrl, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+          });
+          if (!res.ok) throw new Error('API route fallback');
+        } catch {
+          res = await fetch(url, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+          });
+        }
+        if (!res.ok) return null;
+        const arr = await res.arrayBuffer();
+        this.rawCache.set(url, arr);
+        return arr;
+      } catch {
+        return null;
+      } finally {
+        this.inflightRaw.delete(url);
+      }
+    })();
+
+    this.inflightRaw.set(url, task);
+    return task;
+  }
+
+  public prefetchCoreGameplay(): void {
+    const urls = [
+      '/assets/audio/voices/guy_01_wake1.wav',
+      '/assets/audio/voices/guy_02_wake2.wav',
+      '/assets/audio/oga_static_ScatterNoise1.mp3',
+      ...FOOTSTEP_LEFT,
+      ...FOOTSTEP_RIGHT,
+      PAPER_URLS[0],
+      DOOR_OPEN_URLS[0],
+    ];
+    for (const u of urls) {
+      void this.prefetch(u);
+    }
+  }
+
   private async loadBuffer(url: string): Promise<AudioBuffer | null> {
     await this.ensureUnlocked();
     if (!this.ctx) return null;
     const cached = this.buffers.get(url);
     if (cached) return cached;
     try {
-      // Route via extensionless /api/audio-asset endpoint so download managers (like IDM)
-      // do not hijack .ogg, .mp3, or .wav fetches as external file downloads
-      const apiUrl = `/api/audio-asset?path=${encodeURIComponent(url)}`;
-      let res: Response;
-      try {
-        res = await fetch(apiUrl, {
-          headers: { 'X-Requested-With': 'XMLHttpRequest' }
-        });
-        if (!res.ok) throw new Error('API route fallback');
-      } catch {
-        res = await fetch(url, {
-          headers: { 'X-Requested-With': 'XMLHttpRequest' }
-        });
-      }
-      if (!res.ok) return null;
-      const arr = await res.arrayBuffer();
-      const decoded = await this.ctx.decodeAudioData(arr);
+      const raw = await this.prefetch(url);
+      if (!raw) return null;
+      // Clone slice so decodeAudioData never detaches cached ArrayBuffer if decoded twice concurrently
+      const copy = raw.slice(0);
+      const decoded = await this.ctx.decodeAudioData(copy);
       this.buffers.set(url, decoded);
       return decoded;
     } catch {
@@ -144,23 +195,29 @@ export class AudioManager {
   private async startTitleAmbience(): Promise<void> {
     if (!this.ctx || !this.voiceGain || !this.sfxGain || this.titleDaisySrc) return;
     const daisy = await this.loadBuffer('/assets/audio/daisy_bell.ogg');
-    if (!this.titleActive || !this.ctx || !this.voiceGain || !this.sfxGain) return;
+    if (!this.titleActive || !this.ctx || !this.voiceGain || !this.sfxGain || this.titleDaisySrc) return;
 
     if (daisy) {
       const src = this.ctx.createBufferSource();
       src.buffer = daisy;
       src.loop = true;
 
-      // Distant classroom-muffled music box feel
+      // Distant classroom intercom / music-box warmth (audible without sounding harsh)
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 160;
+
       const lp = this.ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 460;
+      lp.frequency.value = 1550;
+      lp.Q.value = 0.75;
 
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.001, this.ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.18, this.ctx.currentTime + 1.4);
+      g.gain.exponentialRampToValueAtTime(0.38, this.ctx.currentTime + 0.9);
 
-      src.connect(lp);
+      src.connect(hp);
+      hp.connect(lp);
       lp.connect(g);
       g.connect(this.voiceGain);
       src.start();
@@ -169,16 +226,25 @@ export class AudioManager {
       this.titleDaisyGain = g;
     }
 
-    // Subtle deep fluorescent/room sub-drone
+    // Subtle classroom ballast hum audible on normal speakers
     const osc = this.ctx.createOscillator();
     osc.type = 'sine';
-    osc.frequency.value = 54;
+    osc.frequency.value = 84;
+    const harm = this.ctx.createOscillator();
+    harm.type = 'triangle';
+    harm.frequency.value = 168;
     const dg = this.ctx.createGain();
-    dg.gain.value = 0.045;
+    dg.gain.value = 0.036;
+    const hg = this.ctx.createGain();
+    hg.gain.value = 0.35;
     osc.connect(dg);
+    harm.connect(hg);
+    hg.connect(dg);
     dg.connect(this.sfxGain);
     osc.start();
+    harm.start();
     this.titleDroneOsc = osc;
+    this.titleDroneHarmonic = harm;
     this.titleDroneGain = dg;
   }
 
@@ -192,6 +258,10 @@ export class AudioManager {
     if (this.titleDroneOsc) {
       try { this.titleDroneOsc.stop(); } catch { /* ignore */ }
       this.titleDroneOsc = null;
+    }
+    if (this.titleDroneHarmonic) {
+      try { this.titleDroneHarmonic.stop(); } catch { /* ignore */ }
+      this.titleDroneHarmonic = null;
     }
     this.titleDroneGain?.disconnect();
     this.titleDroneGain = null;

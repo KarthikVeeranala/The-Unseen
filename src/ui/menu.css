@@ -720,3 +720,101 @@ body,
 .scene-fade-overlay.hidden {
   display: none;
 }
+
+/* Title sound unlock cue & live preloading feedback */
+.title-sound-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 22px;
+  padding: 5px 11px;
+  font-size: 10.5px;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: rgba(235, 230, 220, 0.72);
+  border: 1px solid rgba(163, 41, 52, 0.42);
+  background: rgba(12, 12, 16, 0.65);
+  transition: opacity 0.45s ease;
+}
+
+.title-sound-cue.unlocked {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.title-load-status {
+  color: rgba(222, 218, 210, 0.56);
+  letter-spacing: 1.6px;
+}
+
+/* Atmospheric Dossier Loading Gate when entering before assets finish */
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 45%, rgba(12, 14, 20, 0.94), #040508 82%);
+  pointer-events: auto;
+  transition: opacity 0.35s ease;
+}
+
+.loading-overlay.hidden {
+  display: none;
+}
+
+.loading-box {
+  width: min(440px, 88vw);
+  padding: 28px 30px;
+  border-left: 2px solid var(--blood-ink);
+  background: rgba(9, 10, 14, 0.85);
+}
+
+.loading-kicker {
+  margin: 0 0 8px;
+  font-size: 10px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--blood-ink);
+}
+
+.loading-heading {
+  margin: 0 0 14px;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: 2px;
+  color: #ebe6dc;
+}
+
+.loading-track {
+  width: 100%;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.loading-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #6e1820, #b8303b);
+  transition: width 0.2s ease-out;
+}
+
+.loading-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--muted-text);
+}
+
+.loading-whisper {
+  margin: 14px 0 0;
+  font-family: var(--font-hand);
+  font-size: 21px;
+  color: var(--chalk-slate);
+}
