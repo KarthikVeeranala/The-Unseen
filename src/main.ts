@@ -96,12 +96,18 @@ class GameMain {
 
     this.menu = new MenuController(
       this.settings,
-      () => this.startGame(),
+      () => this.startGame(false),
       () => this.returnToTitle(),
       () => {
-        // Resumed from Pause Settings cleanly
+        this.audio.setPaused(false);
+        this.director.setPaused(false);
       },
-      () => this.audio.playPaperSfx()
+      () => this.audio.playPaperSfx(),
+      () => {
+        this.audio.setPaused(true);
+        this.director.setPaused(true);
+      },
+      () => this.startGame(true)
     );
     this.audio.onUnlockChange = (unlocked) => this.menu.setSoundUnlocked(unlocked);
     this.menu.setSoundUnlocked(this.audio.isUnlocked());
@@ -187,7 +193,11 @@ class GameMain {
         if (this.inGame) {
           this.menu.hideLoadingOverlay();
           this.titleDiorama.setActive(false);
-          void this.director.beginStory();
+          if (this.pendingContinue) {
+            void this.director.continueFromSave();
+          } else {
+            void this.director.beginStory();
+          }
         }
       } else {
         this.menu.setLoadProgress(1, 'LOAD FAILED — PLEASE REFRESH');
@@ -198,17 +208,26 @@ class GameMain {
     }
   }
 
-  private startGame(): void {
+  private pendingContinue = false;
+
+  private startGame(fromSave = false): void {
     void this.audio.ensureUnlocked();
     this.inGame = true;
+    this.pendingContinue = fromSave;
     this.audio.setTitleMode(false);
+    this.audio.setPaused(false);
+    this.director.setPaused(false);
     this.camera.fov = 60;
     this.camera.updateProjectionMatrix();
 
     if (this.assetsReady) {
       this.menu.hideLoadingOverlay();
       this.titleDiorama.setActive(false);
-      void this.director.beginStory();
+      if (fromSave) {
+        void this.director.continueFromSave();
+      } else {
+        void this.director.beginStory();
+      }
     } else {
       // Keep waiting cleanly behind the atmospheric loader until all assets finish
       this.menu.showLoadingOverlay();
@@ -217,6 +236,8 @@ class GameMain {
 
   private returnToTitle(): void {
     this.inGame = false;
+    this.audio.setPaused(false);
+    this.director.setPaused(false);
     this.audio.stopDaisyLoop();
     this.audio.stopDialStatic();
     this.audio.skipActiveVoice();

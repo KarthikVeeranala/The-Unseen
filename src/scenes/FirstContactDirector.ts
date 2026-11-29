@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CharacterController } from '../engine/CharacterController';
+import { CharacterController, InventoryState } from '../engine/CharacterController';
 import { CollisionWorld } from '../engine/Collision';
 import { PerspectiveLayers } from '../engine/PerspectiveLayers';
 import { LoadedSchoolEnvironment } from '../engine/SceneLoader';
@@ -35,8 +35,114 @@ export class FirstContactDirector {
   private key203PickedUp = false;
   private sealsBrokenCount = 0;
   private interactLocked = false;
+  private paused = false;
   private ambientScareTimer = 16;
   private runToken = 0;
+
+  public setPaused(paused: boolean): void {
+    this.paused = paused;
+  }
+
+  public saveCheckpoint(): void {
+    const actors = this.characters.actors;
+    if (!actors || this.phase === 'TITLE' || this.phase === 'COMPLETE') return;
+    const payload = {
+      phase: this.phase,
+      activeId: this.characters.activeId,
+      tabSwitchUnlocked: this.tabSwitchUnlocked,
+      guyPos: [actors.guy.position.x, actors.guy.position.z],
+      girlPos: [actors.girl.position.x, actors.girl.position.z],
+      guyInv: actors.guy.inventory,
+      girlInv: actors.girl.inventory,
+      forkPickedUp: this.forkPickedUp,
+      key203PickedUp: this.key203PickedUp,
+      sheetInspected: this.sheetInspected,
+      sealsBrokenCount: this.sealsBrokenCount,
+    };
+    try {
+      localStorage.setItem('unseen_save_v1', JSON.stringify(payload));
+    } catch {
+      /* ignore storage quota */
+    }
+  }
+
+  public async continueFromSave(): Promise<void> {
+    const raw = localStorage.getItem('unseen_save_v1');
+    if (!raw) {
+      await this.beginStory();
+      return;
+    }
+    try {
+      const data = JSON.parse(raw) as {
+        phase: StoryPhase;
+        activeId: 'guy' | 'girl';
+        tabSwitchUnlocked: boolean;
+        guyPos: [number, number];
+        girlPos: [number, number];
+        guyInv: InventoryState;
+        forkPickedUp: boolean;
+        key203PickedUp: boolean;
+        sheetInspected: boolean;
+        sealsBrokenCount: number;
+      };
+      const env = this.getEnv();
+      const actors = this.characters.actors;
+      if (!env || !actors) {
+        await this.beginStory();
+        return;
+      }
+
+      this.runToken++;
+      this.phase = data.phase;
+      this.tabSwitchUnlocked = data.tabSwitchUnlocked;
+      this.forkPickedUp = data.forkPickedUp;
+      this.key203PickedUp = data.key203PickedUp;
+      this.sheetInspected = data.sheetInspected;
+      this.sealsBrokenCount = data.sealsBrokenCount ?? 0;
+      this.interactLocked = false;
+      this.characters.inputLocked = false;
+      this.characters.cameraOverride = null;
+      this.companion.frozen = false;
+      this.endingEl.classList.add('hidden');
+      this.buildStageMarkers();
+
+      actors.guy.position.set(data.guyPos[0], 0, data.guyPos[1]);
+      actors.girl.position.set(data.girlPos[0], 0, data.girlPos[1]);
+      Object.assign(actors.guy.inventory, data.guyInv);
+      Object.assign(actors.girl.inventory, data.guyInv);
+      this.fork.unlocked = data.forkPickedUp;
+      this.fork.band2Unlocked = data.key203PickedUp;
+      if (env.flashlight && actors.guy.inventory.flashlight) env.flashlight.visible = false;
+      if (env.resonanceFork && data.forkPickedUp) env.resonanceFork.visible = false;
+      if (data.tabSwitchUnlocked) {
+        this.setDoorLocked(env, 'Door_North2', false);
+        this.setDoorLocked(env, 'Door_South2', false);
+        this.setDoorLocked(env, 'Door_North6', false);
+        this.setDoorLocked(env, 'Door_South6', false);
+        this.setDoorLocked(env, 'Door_North3', false);
+        this.setDoorLocked(env, 'Door_South3', false);
+      }
+
+      this.characters.activeId = data.activeId;
+      actors.guy.root.visible = data.activeId === 'guy' || data.tabSwitchUnlocked;
+      actors.girl.root.visible = data.activeId === 'girl' || data.tabSwitchUnlocked;
+      const active = this.characters.getActive()!;
+      this.characters.setEquippedHandItem(active, active.inventory.flashlight ? 'flashlight' : 'none');
+      this.perspectives.apply(active.id, active.flashlightSpot, this.getCamera());
+      this.setCameraAim(active.yaw, -0.05);
+      this.characters.snapCameraBehindActive(this.getCamera(), active.yaw, -0.05);
+
+      this.hud.setVisible(true);
+      this.hud.setCharacter(active.id);
+      this.hud.setComposure(active.composure);
+      this.hud.setInventory(active.inventory);
+      this.hud.setSwitchStatus(active.id, 0, this.tabSwitchUnlocked);
+      this.hud.setObjective(`Resumed: ${this.phase.replace(/_/g, ' ')}`, 'checkpoint loaded');
+      this.hud.setActionHint('[C] HOLD: HAND WHEEL • [LMB] USE ITEM • [E] INTERACT • [ESC] PAUSE');
+    } catch {
+      await this.beginStory();
+    }
+  }
 
   public curseAI = new CurseAI();
   public domino = new DominoProtocol();
@@ -881,6 +987,7 @@ export class FirstContactDirector {
     if (!actors) return;
 
     this.phase = 'GIRL_WAKE_RADIO';
+    this.saveCheckpoint();
     this.characters.inputLocked = true;
     this.interactLocked = true;
     const guy = actors.guy;
@@ -1112,6 +1219,7 @@ export class FirstContactDirector {
     this.setDoorLocked(env, 'Door_North3', false);
 
     this.phase = 'COOP_RECORDS_CLUE';
+    this.saveCheckpoint();
     this.hud.setInventory(actors.guy.inventory);
     this.hud.setObjective(
       'Open AV & Records Door (West Hall) and investigate the tape sound',
@@ -1240,6 +1348,7 @@ export class FirstContactDirector {
     if (token !== this.runToken) return;
 
     this.phase = 'STAGE1_ECHO_HUNT';
+    this.saveCheckpoint();
     this.hud.setObjective(
       'Follow the ash-pale Echoes as GUY (Storage -> Lobby -> Principal Office)',
       'it heard the fork ring • [F] Domino Pulse'
@@ -1476,6 +1585,7 @@ export class FirstContactDirector {
     this.setDoorLocked(env, 'Door_South', false);
 
     this.phase = 'STAGE2_SEAL_RITUAL';
+    this.saveCheckpoint();
     this.hud.setObjective(
       'Switch to GIRL [TAB] -> Break 3 Crimson Seals in Room 102 (0/3)',
       'Band 2 Harmonic unlocked ([R] Band • [F] Domino Pulse)'
@@ -1527,6 +1637,22 @@ export class FirstContactDirector {
   }
 
   private waitMs(ms: number): Promise<void> {
-    return new Promise((resolve) => window.setTimeout(resolve, ms));
+    return new Promise((resolve) => {
+      let elapsed = 0;
+      let last = performance.now();
+      const tick = () => {
+        const now = performance.now();
+        if (!this.paused) {
+          elapsed += now - last;
+        }
+        last = now;
+        if (elapsed >= ms) {
+          resolve();
+        } else {
+          window.setTimeout(tick, 40);
+        }
+      };
+      window.setTimeout(tick, 40);
+    });
   }
 }

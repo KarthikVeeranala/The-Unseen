@@ -45,13 +45,16 @@ export class MenuController {
   private navAnnotations: RoughAnnotationHandle[] = [];
   private audioCtx: AudioContext | null = null;
   private activeView: 'none' | 'settings' | 'credits' = 'none';
+  private confirmingTitleExit = false;
 
   public constructor(
     private settings: SettingsStore,
     private onPlay: () => void,
     private onReturnToTitle?: () => void,
     private onPauseMenuClosed?: () => void,
-    private onPaperSfx?: () => void
+    private onPaperSfx?: () => void,
+    private onPauseMenuOpened?: () => void,
+    private onContinue?: () => void
   ) {
     this.root = document.getElementById('menu-root') ?? document.body;
     this.renderShell();
@@ -101,8 +104,11 @@ export class MenuController {
           </p>
 
           <nav class="title-nav">
-            <button class="nav-item" id="btn-play" aria-label="Play Game">
-              ${iconSvg(Play)}<span class="nav-label">Play Game</span>
+            <button class="nav-item hidden" id="btn-continue" aria-label="Continue Saved Game">
+              ${iconSvg(Play)}<span class="nav-label">Continue</span>
+            </button>
+            <button class="nav-item" id="btn-play" aria-label="New Game">
+              ${iconSvg(Play)}<span class="nav-label">New Game</span>
             </button>
             <button class="nav-item" id="btn-settings" aria-label="Settings">
               ${iconSvg(SlidersHorizontal)}<span class="nav-label">Settings</span>
@@ -230,6 +236,7 @@ export class MenuController {
     this.creditsEl = this.root.querySelector('#credits-screen') as HTMLDivElement;
     this.creditsTrackEl = this.root.querySelector('#credits-track') as HTMLDivElement;
 
+    const btnContinue = this.root.querySelector('#btn-continue') as HTMLButtonElement;
     const btnPlay = this.root.querySelector('#btn-play') as HTMLButtonElement;
     const btnSettings = this.root.querySelector('#btn-settings') as HTMLButtonElement;
     const btnCredits = this.root.querySelector('#btn-credits') as HTMLButtonElement;
@@ -238,8 +245,15 @@ export class MenuController {
     const btnCreditsSpeed = this.root.querySelector('#btn-credits-speed') as HTMLButtonElement;
     const btnCreditsPause = this.root.querySelector('#btn-credits-pause') as HTMLButtonElement;
 
+    this.refreshContinueButton();
+    btnContinue.addEventListener('click', () => {
+      this.playSoftTap(310);
+      this.hideTitle();
+      this.onContinue?.();
+    });
+
     // Animated hand-inked underline strokes via rough-notation on nav hover
-    for (const btn of [btnPlay, btnSettings, btnCredits]) {
+    for (const btn of [btnContinue, btnPlay, btnSettings, btnCredits]) {
       const labelEl = btn.querySelector('.nav-label') as HTMLElement;
       const ann = annotate(labelEl, {
         type: 'underline',
@@ -340,7 +354,15 @@ export class MenuController {
   public showTitle(): void {
     this.titleEl.classList.remove('hidden');
     this.hideLoadingOverlay();
+    this.refreshContinueButton();
     this.onReturnToTitle?.();
+  }
+
+  public refreshContinueButton(): void {
+    const btn = this.titleEl.querySelector('#btn-continue');
+    if (!btn) return;
+    const hasSave = Boolean(localStorage.getItem('unseen_save_v1'));
+    btn.classList.toggle('hidden', !hasSave);
   }
 
   public hideTitle(): void {
@@ -389,9 +411,13 @@ export class MenuController {
 
   public openSettings(): void {
     this.activeView = 'settings';
+    this.confirmingTitleExit = false;
+    if (!this.isTitleVisible()) {
+      this.onPauseMenuOpened?.();
+    }
     this.onPaperSfx?.();
     this.creditsEl.classList.add('hidden');
-    this.modalTitleEl.textContent = 'SETTINGS';
+    this.modalTitleEl.textContent = this.isTitleVisible() ? 'SETTINGS' : 'PAUSED';
     this.modalEl.classList.remove('hidden');
     this.renderSettingsBody();
     requestAnimationFrame(() => this.drawDossierInkBorder());
@@ -405,82 +431,29 @@ export class MenuController {
   private renderSettingsBody(): void {
     const s = this.settings.get();
     const qualityPresets: Array<{ id: QualityPreset; label: string }> = [
-      { id: 'high', label: 'High (MSAA)' },
+      { id: 'high', label: 'High' },
       { id: 'balanced', label: 'Balanced' },
     ];
 
     const audioIcon = (muted: boolean) => iconSvg(muted ? VolumeX : Volume2);
 
     this.modalBodyEl.innerHTML = `
-      <div class="setting-row">
-        <div class="setting-label">
-          <strong>MUTE ALL AUDIO</strong>
-          <small>Silences master audio across game &amp; menus</small>
-        </div>
-        <button class="toggle-btn" id="tog-mute-all" data-muted="${s.muteAll}">${audioIcon(s.muteAll)}<span>${s.muteAll ? 'Muted' : 'Active'}</span></button>
-      </div>
-
-      <div class="setting-row">
-        <div class="setting-label">
-          <strong>MUTE SFX</strong>
-          <small>Silences footsteps, doors, lockers &amp; subtle UI taps</small>
-        </div>
-        <button class="toggle-btn" id="tog-mute-sfx" data-muted="${s.muteSfx}">${audioIcon(s.muteSfx)}<span>${s.muteSfx ? 'Muted' : 'Active'}</span></button>
-      </div>
-
-      <div class="setting-row">
-        <div class="setting-label">
-          <strong>MUTE VOICES &amp; RADIO</strong>
-          <small>Silences spoken dialogue, echoes &amp; radio TX</small>
-        </div>
-        <button class="toggle-btn" id="tog-mute-voice" data-muted="${s.muteVoice}">${audioIcon(s.muteVoice)}<span>${s.muteVoice ? 'Muted' : 'Active'}</span></button>
-      </div>
-
-      <div class="setting-row">
-        <div class="setting-label">
-          <strong>35MM FILM GRAIN</strong>
-          <small>Subtle atmospheric WebGL PostFX grain texture</small>
-        </div>
-        <button class="toggle-btn" id="tog-grain" data-active="${s.filmGrain}"><span>${s.filmGrain ? 'Subtle' : 'Off'}</span></button>
-      </div>
-
-      <div class="setting-row">
+      <div class="setting-row full-span">
         <div class="setting-label">
           <strong>MASTER VOLUME</strong>
-          <small>Overall mix level</small>
+          <small>Overall audio &amp; voice mix</small>
         </div>
-        <div class="range-wrap">
+        <div class="range-wrap" style="gap:14px;">
           <input type="range" id="rng-master" min="0" max="100" value="${Math.round(s.masterVolume * 100)}" />
           <span class="range-val" id="val-master">${Math.round(s.masterVolume * 100)}%</span>
+          <button class="toggle-btn" id="tog-mute-all" data-muted="${s.muteAll}">${audioIcon(s.muteAll)}<span>${s.muteAll ? 'Muted' : 'On'}</span></button>
         </div>
       </div>
 
       <div class="setting-row">
         <div class="setting-label">
-          <strong>SFX VOLUME</strong>
-          <small>Doors, lockers &amp; ambience</small>
-        </div>
-        <div class="range-wrap">
-          <input type="range" id="rng-sfx" min="0" max="100" value="${Math.round(s.sfxVolume * 100)}" />
-          <span class="range-val" id="val-sfx">${Math.round(s.sfxVolume * 100)}%</span>
-        </div>
-      </div>
-
-      <div class="setting-row">
-        <div class="setting-label">
-          <strong>VOICE &amp; RADIO VOLUME</strong>
-          <small>Character lines &amp; 87.3 MHz</small>
-        </div>
-        <div class="range-wrap">
-          <input type="range" id="rng-voice" min="0" max="100" value="${Math.round(s.voiceVolume * 100)}" />
-          <span class="range-val" id="val-voice">${Math.round(s.voiceVolume * 100)}%</span>
-        </div>
-      </div>
-
-      <div class="setting-row">
-        <div class="setting-label">
-          <strong>CAMERA SENSITIVITY</strong>
-          <small>Mouse look speed</small>
+          <strong>MOUSE SENSITIVITY</strong>
+          <small>Camera look speed</small>
         </div>
         <div class="range-wrap">
           <input type="range" id="rng-sens" min="40" max="200" value="${Math.round(s.sensitivity * 100)}" />
@@ -488,10 +461,18 @@ export class MenuController {
         </div>
       </div>
 
+      <div class="setting-row">
+        <div class="setting-label">
+          <strong>SUBTITLES</strong>
+          <small>Spoken dialogue text</small>
+        </div>
+        <button class="toggle-btn" id="tog-subs" data-active="${s.subtitles}"><span>${s.subtitles ? 'On' : 'Off'}</span></button>
+      </div>
+
       <div class="setting-row full-span">
         <div class="setting-label">
           <strong>GRAPHICS QUALITY</strong>
-          <small>WebGL PostFX multisampling &amp; pixel density</small>
+          <small>Post-processing &amp; pixel density</small>
         </div>
         <div class="seg-group">
           ${qualityPresets
@@ -502,25 +483,25 @@ export class MenuController {
             .join('')}
         </div>
       </div>
+    `;
 
-      <div class="setting-row full-span">
-        <div class="setting-label">
-          <strong>DIALOGUE SUBTITLES</strong>
-          <small>Display quoted subtitles during spoken dialogue</small>
+    this.modalFootEl.innerHTML = this.confirmingTitleExit
+      ? `
+        <span style="color:#fca5a5; font-size:12px;">⚠ Returning to Title will restart unsaved progress!</span>
+        <div style="display:flex; gap:10px;">
+          <button class="action-btn" id="btn-cancel-title"><span>Cancel</span></button>
+          <button class="action-btn" id="btn-confirm-title" style="border-color:#dc2626; color:#fca5a5;"><span>Confirm Exit</span></button>
         </div>
-        <button class="toggle-btn" id="tog-subs" data-active="${s.subtitles}"><span>${s.subtitles ? 'Enabled' : 'Off'}</span></button>
-      </div>
-    `;
+      `
+      : `
+        <button class="action-btn" id="btn-reset-settings">${iconSvg(RotateCcw)}<span>Reset</span></button>
+        <div style="display:flex; gap:10px;">
+          ${!this.isTitleVisible() ? '<button class="action-btn" id="btn-back-title"><span>Title Menu</span></button>' : ''}
+          <button class="action-btn" id="btn-apply-close"><span>${this.isTitleVisible() ? 'Done' : 'Resume'}</span></button>
+        </div>
+      `;
 
-    this.modalFootEl.innerHTML = `
-      <button class="action-btn" id="btn-reset-settings">${iconSvg(RotateCcw)}<span>Reset Defaults</span></button>
-      <div style="display:flex; gap:10px;">
-        ${!this.isTitleVisible() ? '<button class="action-btn" id="btn-back-title"><span>Title Menu</span></button>' : ''}
-        <button class="action-btn" id="btn-apply-close"><span>Done</span></button>
-      </div>
-    `;
-
-    const bindToggle = (id: string, key: 'muteAll' | 'muteSfx' | 'muteVoice' | 'filmGrain' | 'subtitles') => {
+    const bindToggle = (id: string, key: 'muteAll' | 'subtitles') => {
       this.modalBodyEl.querySelector(`#${id}`)?.addEventListener('click', () => {
         const cur = this.settings.get();
         this.settings.update({ [key]: !cur[key] });
@@ -530,9 +511,6 @@ export class MenuController {
     };
 
     bindToggle('tog-mute-all', 'muteAll');
-    bindToggle('tog-mute-sfx', 'muteSfx');
-    bindToggle('tog-mute-voice', 'muteVoice');
-    bindToggle('tog-grain', 'filmGrain');
     bindToggle('tog-subs', 'subtitles');
 
     const bindRange = (
@@ -554,18 +532,6 @@ export class MenuController {
       'rng-master',
       'val-master',
       (v) => this.settings.update({ masterVolume: v / 100 }),
-      (v) => `${v}%`
-    );
-    bindRange(
-      'rng-sfx',
-      'val-sfx',
-      (v) => this.settings.update({ sfxVolume: v / 100 }),
-      (v) => `${v}%`
-    );
-    bindRange(
-      'rng-voice',
-      'val-voice',
-      (v) => this.settings.update({ voiceVolume: v / 100 }),
       (v) => `${v}%`
     );
     bindRange(
@@ -592,6 +558,19 @@ export class MenuController {
 
     this.modalFootEl.querySelector('#btn-back-title')?.addEventListener('click', () => {
       this.playSoftTap(220);
+      this.confirmingTitleExit = true;
+      this.renderSettingsBody();
+    });
+
+    this.modalFootEl.querySelector('#btn-cancel-title')?.addEventListener('click', () => {
+      this.playSoftTap(220);
+      this.confirmingTitleExit = false;
+      this.renderSettingsBody();
+    });
+
+    this.modalFootEl.querySelector('#btn-confirm-title')?.addEventListener('click', () => {
+      this.playSoftTap(220);
+      this.confirmingTitleExit = false;
       this.closeModal();
       this.showTitle();
     });

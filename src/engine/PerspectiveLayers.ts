@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { CharacterId } from '../types/game';
 
 interface AshPresence {
@@ -266,9 +267,9 @@ export class PerspectiveLayers {
   }
 
   public attachRealPerspectiveModels(guyModel: THREE.Group, curseModel?: THREE.Group): void {
-    // Populate GUY's ash echoes with real cloned guy.glb silhouettes
+    // Populate GUY's ash echoes with real SkeletonUtils-cloned guy.glb silhouettes (never shares live bones)
     this.ashPresences.forEach((a) => {
-      const clone = guyModel.clone(true);
+      const clone = SkeletonUtils.clone(guyModel) as THREE.Group;
       const ghostMat = new THREE.MeshBasicMaterial({
         color: 0x8aa2b8,
         transparent: true,
@@ -285,10 +286,10 @@ export class PerspectiveLayers {
       a.baseOpacities.push(0.28);
     });
 
-    // Populate GIRL's paranoia watchers with real cloned curse.glb silhouettes + crimson rim light
+    // Populate GIRL's paranoia watchers with real SkeletonUtils-cloned curse.glb silhouettes + crimson rim light
     if (curseModel) {
       this.watchers.forEach((w) => {
-        const clone = curseModel.clone(true);
+        const clone = SkeletonUtils.clone(curseModel) as THREE.Group;
         const darkMat = new THREE.MeshBasicMaterial({
           color: 0x050203,
           transparent: true,

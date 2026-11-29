@@ -83,6 +83,15 @@ export class AudioManager {
     return this.unlocked;
   }
 
+  public setPaused(paused: boolean): void {
+    if (!this.ctx) return;
+    if (paused && this.ctx.state === 'running') {
+      void this.ctx.suspend();
+    } else if (!paused && this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
+  }
+
   public async ensureUnlocked(): Promise<void> {
     if (!this.ctx) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
