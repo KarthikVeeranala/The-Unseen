@@ -1,6 +1,6 @@
-import { GameSettings, PixelScalePreset } from '../types/game';
+import { GameSettings, QualityPreset } from '../types/game';
 
-const STORAGE_KEY = 'the_unseen_settings_v2';
+const STORAGE_KEY = 'the_unseen_settings_v3';
 
 export const DEFAULT_SETTINGS: GameSettings = {
   muteAll: false,
@@ -10,8 +10,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   sfxVolume: 0.85,
   voiceVolume: 0.95,
   sensitivity: 1.0,
-  pixelScale: 'native',
-  crtScanlines: false,
+  quality: 'high',
+  filmGrain: true,
   subtitles: true,
 };
 
@@ -23,7 +23,6 @@ export class SettingsStore {
 
   public constructor() {
     this.current = this.load();
-    this.applyDomEffects();
   }
 
   private load(): GameSettings {
@@ -52,7 +51,6 @@ export class SettingsStore {
   public update(patch: Partial<GameSettings>): void {
     this.current = { ...this.current, ...patch };
     this.save();
-    this.applyDomEffects();
     for (const fn of this.listeners) {
       fn(this.get());
     }
@@ -77,19 +75,7 @@ export class SettingsStore {
     return this.current.masterVolume * this.current.voiceVolume;
   }
 
-  public getRenderScaleMultiplier(): number {
-    const map: Record<PixelScalePreset, number> = {
-      psx240: 0.38,
-      retro360: 0.62,
-      native: 1.0,
-    };
-    return map[this.current.pixelScale];
-  }
-
-  private applyDomEffects(): void {
-    const scanlines = document.getElementById('crt-scanlines');
-    if (scanlines) {
-      scanlines.style.display = this.current.crtScanlines ? 'block' : 'none';
-    }
+  public getPixelRatioCap(preset: QualityPreset = this.current.quality): number {
+    return preset === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
   }
 }

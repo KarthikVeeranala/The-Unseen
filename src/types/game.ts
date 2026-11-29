@@ -17,7 +17,7 @@ export type StoryPhase =
   | 'ENDING_TRANSMISSION'
   | 'COMPLETE';
 
-export type PixelScalePreset = 'psx240' | 'retro360' | 'native';
+export type QualityPreset = 'high' | 'balanced';
 
 export interface GameSettings {
   muteAll: boolean;
@@ -27,8 +27,8 @@ export interface GameSettings {
   sfxVolume: number; // 0..1
   voiceVolume: number; // 0..1
   sensitivity: number; // 0.4..2.0
-  pixelScale: PixelScalePreset;
-  crtScanlines: boolean;
+  quality: QualityPreset;
+  filmGrain: boolean;
   subtitles: boolean;
 }
 
