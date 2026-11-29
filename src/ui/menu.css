@@ -652,3 +652,58 @@ body,
   letter-spacing: 1.2px;
   margin-right: 8px;
 }
+
+.psyche-loadout {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.loadout-partner {
+  font-size: 11px;
+  letter-spacing: 1.2px;
+  color: var(--ink-dim);
+  padding: 3px 8px;
+  border-right: 2px solid var(--crimson);
+  background: rgba(6, 7, 10, 0.56);
+}
+
+.loadout-partner.cooling {
+  color: #a8545c;
+}
+
+.loadout-slots {
+  display: flex;
+  gap: 8px;
+}
+
+.slot-item {
+  width: 52px;
+  padding: 5px 4px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  background: rgba(8, 10, 14, 0.55);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  opacity: 0.34;
+  transition: opacity 0.2s ease, border-color 0.2s ease;
+}
+
+.slot-item.acquired {
+  opacity: 0.96;
+  border-bottom-color: var(--crimson);
+}
+
+.slot-item img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.slot-item span {
+  font-size: 9px;
+  letter-spacing: 0.9px;
+  color: var(--ink-dim);
+}

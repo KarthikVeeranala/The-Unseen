@@ -30,7 +30,7 @@ export class PsycheHud {
           <div class="obj-curr" id="hud-obj-curr"></div>
           <div class="psyche-whisper" id="hud-whisper"></div>
         </div>
-        <div class="psyche-hint" id="hud-action-hint">WASD MOVE • CLICK LOOK • [E] DOOR • [L] LOCKER • [ESC] MENU</div>
+        <div class="psyche-hint" id="hud-action-hint">WASD MOVE • SHIFT RUN • SPACE DODGE • TAB SWITCH • [E] DOOR • [L] LOCKER</div>
       </div>
 
       <div class="psyche-bottom-row">
@@ -49,6 +49,21 @@ export class PsycheHud {
         <div class="psyche-subtitle hidden" id="hud-sub-wrap">
           <span class="sub-speaker" id="hud-sub-speaker">GUY</span>
           <span class="sub-text" id="hud-sub-text"></span>
+        </div>
+
+        <div class="psyche-loadout" id="hud-loadout">
+          <div class="loadout-partner" id="hud-switch-badge">[TAB] GIRL STANDBY</div>
+          <div class="loadout-slots">
+            <div class="slot-item" id="slot-radio" title="Portable Radio">
+              <img src="/assets/ui/icon_radio.png" alt="Radio" /><span>RADIO</span>
+            </div>
+            <div class="slot-item" id="slot-fork" title="Resonance Fork">
+              <img src="/assets/ui/icon_fork.png" alt="Fork" /><span>FORK</span>
+            </div>
+            <div class="slot-item" id="slot-seal" title="Binding Paper">
+              <img src="/assets/ui/icon_binding_paper.png" alt="Seal" /><span>SEAL</span>
+            </div>
+          </div>
         </div>
       </div>
     `;
@@ -216,5 +231,25 @@ export class PsycheHud {
 
   public getStress(): number {
     return this.currentStress;
+  }
+
+  public setInventory(inv: { radio: boolean; fork: boolean; bindingPaper: boolean }): void {
+    const r = this.container.querySelector('#slot-radio');
+    const f = this.container.querySelector('#slot-fork');
+    const s = this.container.querySelector('#slot-seal');
+    r?.classList.toggle('acquired', inv.radio);
+    f?.classList.toggle('acquired', inv.fork);
+    s?.classList.toggle('acquired', inv.bindingPaper);
+  }
+
+  public setSwitchStatus(active: CharacterId, cooldownSec: number): void {
+    const badge = this.container.querySelector('#hud-switch-badge') as HTMLElement | null;
+    if (!badge) return;
+    const other = active === 'guy' ? 'GIRL' : 'GUY';
+    badge.textContent =
+      cooldownSec > 0.05
+        ? `[TAB] ${cooldownSec.toFixed(1)}S`
+        : `[TAB] SWITCH → ${other}`;
+    badge.classList.toggle('cooling', cooldownSec > 0.05);
   }
 }

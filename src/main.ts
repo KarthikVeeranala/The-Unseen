@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import './ui/menu.css';
+import { CharacterController } from './engine/CharacterController';
 import { CollisionWorld } from './engine/Collision';
 import { PostFX } from './engine/PostFX';
 import { LoadedSchoolEnvironment, SceneLoader } from './engine/SceneLoader';
 import { TitleDiorama } from './scenes/TitleDiorama';
+import { CompanionAI } from './systems/CompanionAI';
 import { SettingsStore } from './systems/SettingsStore';
 import { MenuController } from './ui/MenuController';
 import { PsycheHud } from './ui/PsycheHud';
 
-class GameBootstrapPhase1 {
+class GameMain {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
@@ -16,18 +18,20 @@ class GameBootstrapPhase1 {
   private settings = new SettingsStore();
   private collision = new CollisionWorld();
   private loader = new SceneLoader();
+  private characters = new CharacterController();
+  private companion = new CompanionAI();
   private env: LoadedSchoolEnvironment | null = null;
   private titleDiorama: TitleDiorama;
   private psycheHud: PsycheHud;
   private menu: MenuController;
 
   private clock = new THREE.Clock();
-  private playerPos = new THREE.Vector3(0.4, 0, 12.2);
   private yaw = 0;
-  private pitch = 0;
+  private pitch = -0.06;
   private keys = new Set<string>();
   private inGame = false;
   private slamIndex = 0;
+  private switchCooldown = 0;
 
   public constructor() {
     const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -71,14 +75,13 @@ class GameBootstrapPhase1 {
   }
 
   private setupLighting(): void {
-    const ambient = new THREE.AmbientLight(0x4f5d72, 0.45);
+    const ambient = new THREE.AmbientLight(0x4f5d72, 0.48);
     this.scene.add(ambient);
 
-    const flashlight = new THREE.SpotLight(0xfff0d4, 4.4, 20, Math.PI * 0.24, 0.65, 1.2);
-    flashlight.position.set(0.18, -0.1, 0);
-    flashlight.target.position.set(0, -0.2, -5);
-    this.camera.add(flashlight);
-    this.camera.add(flashlight.target);
+    // Subtle rim fill on OTS camera so the active character silhouette reads clearly in dark hallways
+    const shoulderFill = new THREE.PointLight(0x8899b5, 0.55, 3.2, 2.0);
+    shoulderFill.position.set(-0.25, 0.35, -0.35);
+    this.camera.add(shoulderFill);
     this.scene.add(this.camera);
   }
 
@@ -94,29 +97,45 @@ class GameBootstrapPhase1 {
 
   private async initScene(): Promise<void> {
     this.env = await this.loader.loadSchool(this.scene, this.collision);
+    await this.characters.loadBoth(this.scene);
+    this.characters.setVisible(this.inGame);
+
     this.psycheHud.setObjective(
       'Investigate the locked corridor',
       'someone erased row three from the register'
     );
+    const active = this.characters.getActive();
+    if (active) {
+      this.psycheHud.setInventory(active.inventory);
+      this.psycheHud.setSwitchStatus(active.id, 0);
+    }
   }
 
   private enterCorridor(): void {
     this.inGame = true;
     this.titleDiorama.setActive(false);
-    this.camera.fov = 62;
+    this.characters.setVisible(true);
+    this.camera.fov = 60;
     this.camera.up.set(0, 1, 0);
     this.yaw = 0;
-    this.pitch = 0;
-    this.camera.rotation.set(0, 0, 0, 'YXZ');
+    this.pitch = -0.06;
+    this.characters.snapCameraBehindActive(this.camera, this.yaw, this.pitch);
     this.camera.updateProjectionMatrix();
+
+    const active = this.characters.getActive();
     this.psycheHud.setVisible(true);
-    this.psycheHud.setCharacter('guy');
-    this.psycheHud.setComposure(0.92);
+    if (active) {
+      this.psycheHud.setCharacter(active.id);
+      this.psycheHud.setComposure(active.composure);
+      this.psycheHud.setInventory(active.inventory);
+      this.psycheHud.setSwitchStatus(active.id, 0);
+    }
   }
 
   private returnToTitle(): void {
     this.inGame = false;
     this.psycheHud.setVisible(false);
+    this.characters.setVisible(false);
     this.titleDiorama.setActive(true);
     this.camera.fov = 56;
     this.camera.updateProjectionMatrix();
@@ -124,6 +143,14 @@ class GameBootstrapPhase1 {
 
   private bindControls(canvas: HTMLCanvasElement): void {
     window.addEventListener('keydown', (e) => {
+      if (e.code === 'Tab' && this.inGame) {
+        e.preventDefault();
+        if (!this.menu.isModalOpen()) {
+          this.handleCharacterSwitch();
+        }
+        return;
+      }
+
       this.keys.add(e.code);
       if (e.code === 'Escape' && this.inGame) {
         if (this.menu.isModalOpen()) {
@@ -134,10 +161,17 @@ class GameBootstrapPhase1 {
         }
       }
       if (!this.inGame || this.menu.isModalOpen()) return;
+
       if (e.code === 'KeyE') {
-        this.toggleNearestDoor();
+        this.handleInteract();
       } else if (e.code === 'KeyL') {
         this.testSlamLocker();
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        this.characters.triggerDodge(this.keys, this.yaw);
+      } else if (e.code === 'KeyF') {
+        const active = this.characters.getActive();
+        if (active) active.flashlightEnabled = !active.flashlightEnabled;
       }
     });
 
@@ -155,25 +189,63 @@ class GameBootstrapPhase1 {
       if (!this.inGame || this.menu.isModalOpen() || document.pointerLockElement !== canvas) return;
       const sens = 0.0022 * this.settings.get().sensitivity;
       this.yaw -= e.movementX * sens;
-      this.pitch = Math.max(-0.85, Math.min(0.85, this.pitch - e.movementY * sens));
+      this.pitch = Math.max(-0.68, Math.min(0.68, this.pitch - e.movementY * sens));
     });
   }
 
-  private toggleNearestDoor(): void {
-    if (!this.env) return;
+  private handleCharacterSwitch(): void {
+    if (this.switchCooldown > 0) return;
+    const prev = this.characters.getActive();
+    if (prev) prev.yaw = this.yaw;
+
+    const nextId = this.characters.switchCharacter(this.camera, this.yaw, this.pitch);
+    const next = this.characters.getActive();
+    if (next) {
+      this.yaw = next.yaw;
+      this.psycheHud.setCharacter(nextId);
+      this.psycheHud.setComposure(next.composure);
+      this.psycheHud.setInventory(next.inventory);
+    }
+    this.companion.notifyDialogueBeat(0.3);
+    this.switchCooldown = 2.5;
+    this.psycheHud.setSwitchStatus(nextId, this.switchCooldown);
+  }
+
+  private handleInteract(): void {
+    const active = this.characters.getActive();
+    if (!this.env || !active) return;
+
+    // 1. Check nearby Room_101 Flashlight prop pickup
+    if (this.env.flashlight && this.env.flashlight.visible) {
+      const fPos = this.env.flashlight.position;
+      if (Math.hypot(fPos.x - active.position.x, fPos.z - active.position.z) < 2.1) {
+        this.env.flashlight.visible = false;
+        active.inventory.flashlight = true;
+        active.flashlightEnabled = true;
+        this.characters.playOneShot(active, 'Interact', 0.9);
+        this.psycheHud.setObjective(
+          'Return to Hallway_Lobby with the flashlight',
+          'the air feels heavier near the chalkboard'
+        );
+        return;
+      }
+    }
+
+    // 2. Check nearest Door
     let best = null as typeof this.env.doors[number] | null;
     let bestDist = 2.6;
     for (const d of this.env.doors) {
-      const dist = Math.hypot(d.position.x - this.playerPos.x, d.position.z - this.playerPos.z);
+      const dist = Math.hypot(d.position.x - active.position.x, d.position.z - active.position.z);
       if (dist < bestDist) {
         bestDist = dist;
         best = d;
       }
     }
     if (best) {
+      this.characters.playOneShot(active, 'Interact', 0.6);
       best.toggle();
       this.psycheHud.setActionHint(
-        `${best.id} -> ${best.isOpen ? 'OPEN' : 'CLOSED'} • WASD • [E] DOOR • [L] LOCKER`
+        `${best.id} -> ${best.isOpen ? 'OPEN' : 'CLOSED'} • WASD • SHIFT • SPACE DODGE • TAB SWITCH`
       );
     }
   }
@@ -184,34 +256,6 @@ class GameBootstrapPhase1 {
     this.slamIndex++;
     locker.slam();
     this.psycheHud.setObjective('Check the west hallway lockers', "that noise wasn't the wind");
-  }
-
-  private updateMovement(dt: number): void {
-    const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
-    const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const move = new THREE.Vector3();
-
-    if (this.keys.has('KeyW')) move.add(forward);
-    if (this.keys.has('KeyS')) move.sub(forward);
-    if (this.keys.has('KeyD')) move.add(right);
-    if (this.keys.has('KeyA')) move.sub(right);
-
-    if (move.lengthSq() > 0) {
-      move.normalize();
-      const speed = this.keys.has('ShiftLeft') ? 4.4 : 2.75;
-      this.collision.resolveCircleMove(
-        this.playerPos,
-        this.playerPos.x + move.x * speed * dt,
-        this.playerPos.z + move.z * speed * dt,
-        0.34
-      );
-    }
-
-    this.camera.position.set(this.playerPos.x, 1.56, this.playerPos.z);
-    this.camera.rotation.order = 'YXZ';
-    this.camera.rotation.y = this.yaw;
-    this.camera.rotation.x = this.pitch;
-    this.camera.rotation.z = 0;
   }
 
   private animate = (): void => {
@@ -246,8 +290,14 @@ class GameBootstrapPhase1 {
     }
 
     if (this.inGame && !this.menu.isTitleVisible()) {
+      if (this.switchCooldown > 0) {
+        this.switchCooldown = Math.max(0, this.switchCooldown - dt);
+        this.psycheHud.setSwitchStatus(this.characters.activeId, this.switchCooldown);
+      }
+
       if (!this.menu.isModalOpen()) {
-        this.updateMovement(dt);
+        this.characters.updateActive(dt, this.keys, this.yaw, this.pitch, this.camera, this.collision);
+        this.companion.update(dt, this.characters, this.collision);
       }
       this.postFx.setFearStress(this.psycheHud.getStress(), elapsed);
     } else {
@@ -259,4 +309,4 @@ class GameBootstrapPhase1 {
   };
 }
 
-new GameBootstrapPhase1();
+new GameMain();
