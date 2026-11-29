@@ -10,6 +10,8 @@ export interface LoadedSchoolEnvironment {
   doors: DoorController[];
   lockers: LockerInstance[];
   roomLights: THREE.PointLight[];
+  flashlight: THREE.Object3D | null;
+  flashlightBeacon: THREE.Group | null;
   schoolKey203: THREE.Object3D | null;
 }
 
@@ -93,7 +95,8 @@ export class SceneLoader {
     this.extractLeafWallColliders(root, collision);
 
     // 3. Dynamically inject Locker.glb (animated via Locker_Open_Close), Flashlight.glb & School_key_203.glb
-    const { lockers, lockerMixers, schoolKey203 } = await this.placeProps(scene, collision);
+    const { lockers, lockerMixers, flashlight, flashlightBeacon, schoolKey203 } =
+      await this.placeProps(scene, collision);
 
     // 4. Bind interactive doors (Door_North*, Door_South*) + Door_AnimatedAction clips
     const doors = this.bindDoors(root, gltf.animations, mixer, collision);
@@ -105,6 +108,8 @@ export class SceneLoader {
       doors,
       lockers,
       roomLights,
+      flashlight,
+      flashlightBeacon,
       schoolKey203,
     };
   }
@@ -213,10 +218,14 @@ export class SceneLoader {
   ): Promise<{
     lockers: LockerInstance[];
     lockerMixers: THREE.AnimationMixer[];
+    flashlight: THREE.Object3D | null;
+    flashlightBeacon: THREE.Group | null;
     schoolKey203: THREE.Object3D | null;
   }> {
     const lockers: LockerInstance[] = [];
     const lockerMixers: THREE.AnimationMixer[] = [];
+    let flashlight: THREE.Object3D | null = null;
+    let flashlightBeacon: THREE.Group | null = null;
     let schoolKey203: THREE.Object3D | null = null;
 
     // 3 Hallway Lockers with independent Locker_Open_Close animation mixers
@@ -265,14 +274,19 @@ export class SceneLoader {
       console.warn('Locker.glb load warning:', err);
     }
 
-    // Flashlight prop on Storage table
+    // Flashlight prop relocated to Room_101 desk (Desk_00123) + GTA-style objective marker
     try {
       const flashGltf = await this.loader.loadAsync('/assets/props/Flashlight.glb');
-      const flash = flashGltf.scene;
-      this.enforceNearestTextures(flash);
-      flash.position.set(-12.75, 0.81, 8.55);
-      flash.scale.setScalar(1.2);
-      scene.add(flash);
+      flashlight = flashGltf.scene;
+      this.enforceNearestTextures(flashlight);
+      flashlight.position.set(10.42, 0.80, 8.93);
+      flashlight.rotation.y = Math.PI * 0.22;
+      flashlight.scale.setScalar(1.25);
+      scene.add(flashlight);
+
+      flashlightBeacon = this.createCheckpointBeacon(10.42, 8.93);
+      flashlightBeacon.visible = false;
+      scene.add(flashlightBeacon);
     } catch (err) {
       console.warn('Flashlight.glb load warning:', err);
     }
@@ -290,7 +304,52 @@ export class SceneLoader {
       console.warn('School_key_203.glb load warning:', err);
     }
 
-    return { lockers, lockerMixers, schoolKey203 };
+    return { lockers, lockerMixers, flashlight, flashlightBeacon, schoolKey203 };
+  }
+
+  private createCheckpointBeacon(x: number, z: number): THREE.Group {
+    const group = new THREE.Group();
+    group.position.set(x, 0, z);
+
+    // Subtle GTA-style glowing ground ring around the target desk
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xe6b663,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.76, 36), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.025;
+    ring.name = 'beacon_ring';
+    group.add(ring);
+
+    // Faint translucent vertical column above the flashlight
+    const colMat = new THREE.MeshBasicMaterial({
+      color: 0xe6b663,
+      transparent: true,
+      opacity: 0.14,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 1.85, 24, 1, true), colMat);
+    col.position.y = 0.94;
+    col.name = 'beacon_column';
+    group.add(col);
+
+    // Bobbing diamond pin directly above the flashlight
+    const pinMat = new THREE.MeshBasicMaterial({
+      color: 0xf5d487,
+      transparent: true,
+      opacity: 0.85,
+    });
+    const pin = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), pinMat);
+    pin.position.y = 1.18;
+    pin.name = 'beacon_pin';
+    group.add(pin);
+
+    return group;
   }
 
   private bindDoors(

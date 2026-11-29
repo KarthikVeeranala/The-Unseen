@@ -9,34 +9,30 @@
 * Whichever protagonist you are **not** controlling runs **`CompanionAI.ts`** (GUY shadows tighter at `~1.7–2.2m` with nervous glances; GIRL keeps a guarded `~2.4–3.2m` standoff sweeping intersections).
 * When speaking dialogue, the AI partner reacts after a `0.25–0.45s` beat and blends **head/neck bone yaw (`±35°` clamp)** + slow damped shoulder-offset turn instead of robotic full-body snapping (unless `curse.glb` is within `8m`, where eyes lock onto the threat).
 
-**Two Distinct Tools:**
+**Three Core Tools:**
+* **Flashlight (`Flashlight.glb`)** — Placed on `Desk_00123` in `Room_101` with a **GTA-style glowing checkpoint marker**. GUY wakes in darkness, walks to the desk to equip the flashlight (`SpotLight` activates), triggering the collapse sequence.
 * **Portable Radio (`small_radio.glb`)** — Found on `Room_204` teacher desk (`Teacher_Desk3`), carried permanently (`[Q]` power, `[T]` `87.3 MHz` dial, unprompted enemy transmissions).
-* **Resonance Fork (`fork.glb`)** — Found in `Storage`, equipped with **Tuning Collar (`Band 1–3`)** (`[R]` band, `[F]` pulse).
+* **Resonance Fork (`fork.glb`)** — Found on `Storage` worktable, equipped with **Tuning Collar (`Band 1–3`)** (`[R]` band, `[F]` pulse).
 
 ---
 
 ## BEAT 0 — Title / Intro
-* **Backdrop:** `ui/title_bg_horror.gif` + `title_logo.gif` + CRT scanlines + distant *Daisy Bell* hum.
-* **Card:** *"Two strangers wake after everyone vanishes. Something inside the school feeds on how easily they pull apart."*
+* **Backdrop:** Live 3D `Room_101` classroom diorama (`small_radio.glb`, `fork.glb`, `attendance_sheet.png`, drifting dust motes) with **`curse.glb` prowling** through the background shadows + distant *Daisy Bell* hum.
+* **Card:** *"Two strangers wake inside an abandoned school. One fears being left alone; the other refuses to let anyone close."*
 
 ---
 
-## SCENE 1A — `Room_101`: Awakening & The Glowing Checkpoint (`GUY` • ~75s)
-* **Location:** `Room_101` (`Layer 1` — desaturated slate-blue frost; student silhouettes flicker near desks).
+## SCENE 1A — `Room_101`: Awakening, Flashlight Marker & Collapse (`GUY` • ~75s)
+* **Location:** `Room_101` (`Layer 1` — dim unlit slate-blue frost; student silhouettes flicker near desks).
 * **Opening Spawn (`WakeUp` anim plays automatically):**
   * **`[guy_01_wake1]`** *(groggy, pushing up from cold tiles, rambling nervously to fill the dead room)*
     `"Okay... ow. Cold tiles. Why am I—hello? Guys? Did the bell ring and nobody woke me up— ...Wait. Where did everyone go?"`
   * **`[guy_02_wake2]`** *(checking dead phone, forcing a weak anxious joke)*
     `"Zero bars, no texts... ha, awesome. Look, if this is a senior prank, it's a terrible one—everyone's bags are still on the hooks! Hello?!"`
-* **Objective:** `Search Room 101 — Check the desks and try the hallway door`
-* **Room Interactions (`[E]`):**
-  * *Student Desk Echo (`Desks`):* Cyan silhouette evaporates -> **`[guy_03_desks]`** *(nervous humor snapping mid-line)*:
-    `"Whoa—hey, hang on, did you just—gone. Notebooks open, pens uncapped... everyone left mid-sentence. What even happened here?"`
-  * *Locked Hallway Door (`Door_South2`):* Rattle SFX -> **`[guy_04_door_locked]`** *(voice sharpening with genuine dread)*:
-    `"Locked. Of course it's locked. Hey! Outside! If somebody bolted 101 as a joke, it's not funny anymore—don't leave me stuck in here!"`
-* **Checkpoint Trigger (`GTA-style Glowing Ring Marker` near front chalkboard aisle):**
-  * **Objective:** `Investigate the strange pressure near the front of the room`
-  * Player steps into checkpoint -> air crushes down, tinnitus swells, walls blur dark -> **`Collapse` (`MDying`)** plays -> black fade (`1.8s`).
+* **Primary Objective (`GTA-style Glowing Marker` on `Flashlight.glb` on `Desk_00123`):**
+  * **Objective:** `Pick up the flashlight on the desk across Room 101`
+  * *(Optional `[E]` Inspects):* Student Desk Echo -> **`[guy_03_desks]`** | Locked Door (`Door_South2`) -> **`[guy_04_door_locked]`**
+  * Player walks into the glowing marker ring around `Desk_00123` -> presses `[E]` (or auto-equips at center) -> **`Flashlight.glb`** snaps to hand, **`SpotLight` clicks ON**, illuminating the room — and immediately air crushes down, tinnitus swells, walls blur dark -> **`Collapse` (`MDying`)** plays -> black fade (`1.8s`).
   * **`[guy_05_collapse]`** *(banter dies completely — breathless panic)*:
     `"Wait—what's wrong with the air—my chest—hey, who's standing outside the glass?! I can't—please, somebody—"`
 

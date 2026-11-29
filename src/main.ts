@@ -224,6 +224,19 @@ class GameBootstrapPhase1 {
       for (const lm of this.env.lockerMixers) {
         lm.update(dt);
       }
+      if (this.env.flashlightBeacon) {
+        const showBeacon = this.inGame && !this.menu.isTitleVisible() && Boolean(this.env.flashlight?.visible);
+        this.env.flashlightBeacon.visible = showBeacon;
+        if (showBeacon) {
+          const pulse = 0.92 + Math.sin(elapsed * 3.4) * 0.08;
+          this.env.flashlightBeacon.scale.set(pulse, 1, pulse);
+          const pin = this.env.flashlightBeacon.getObjectByName('beacon_pin');
+          if (pin) {
+            pin.rotation.y += dt * 1.9;
+            pin.position.y = 1.15 + Math.sin(elapsed * 3.0) * 0.06;
+          }
+        }
+      }
     }
 
     if (this.inGame && !this.menu.isTitleVisible()) {
