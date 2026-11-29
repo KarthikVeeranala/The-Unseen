@@ -13,7 +13,7 @@
 
 ---
 
-## ▸ Gameplay Preview
+## Gameplay Preview
 
 <div align="center">
   <img src="public/assets/ui/playthrough_storyboard.gif" alt="THE UNSEEN: FIRST CONTACT — Gameplay Preview" width="760" />
@@ -23,7 +23,7 @@
 
 ---
 
-## ▸ Game Lore
+##  Game Lore
 
 After five o'clock on a November evening at **St. Jude Academy (Wing B)**, the fluorescent ceiling ballasts buzzed dead and every exit staircase sealed shut from the outside.
 
@@ -36,7 +36,7 @@ To survive Wing B, both strangers must confront what the school's walls remember
 
 ---
 
-## ▸ Characters
+##  Characters
 
 ### 1. **GUY** — *Fear of Abandonment & Isolation*
 * **Psychological Lens:** Wide, hollow **`66°` FOV** and cold, desaturated **ash-grey fog** that exaggerates empty corridors.
@@ -53,7 +53,7 @@ To survive Wing B, both strangers must confront what the school's walls remember
 
 ---
 
-## ▸ Items & Radial Hand Wheel (`[C]`)
+##  Items & Radial Hand Wheel (`[C]`)
 
 Hold **`[C]`** (cursorless hover-select) to open the horror **Radial Hand Wheel** and equip items into your character's right hand (`rightHandBone`). **Left-Click (`LMB`)** exclusively operates whichever item is currently held:
 
@@ -69,7 +69,7 @@ Hold **`[C]`** (cursorless hover-select) to open the horror **Radial Hand Wheel*
 
 ---
 
-## ▸ Game Speciality
+##  Game Speciality
 
 * **True Dual-Perspective Horror (`[TAB]`):** Switching between GUY and GIRL dynamically transforms the **camera FOV, fog color, flashlight beam cone, wall decals, and visible entities**—forcing players to share clues across two incompatible psychological realities.
 * **Acoustic & Sensory Dread:** Spatial 3D audio (`Web Audio API`) with proximity *Daisy Bell* filtering, loud phantom footsteps creeping behind your shoulders in **total blackout**, random distant locker slams/bell chimes, and **non-repeating reactive bark pools** (`BarkManager.ts`).
@@ -78,7 +78,7 @@ Hold **`[C]`** (cursorless hover-select) to open the horror **Radial Hand Wheel*
 
 ---
 
-## ▸ Extra Mechanism Added — PATH A: THE DOMINO PROTOCOL
+##  Extra Mechanism Added — PATH A: THE DOMINO PROTOCOL
 
 ### *"The Acoustic Resonance Cascade"* (`src/systems/DominoProtocol.ts`)
 
@@ -110,7 +110,7 @@ For the **OUT OF BOUNDS** Special Mechanism Challenge, we implemented **PATH A �
 
 ---
 
-## ▸ Controls & Local Setup
+##  Controls & Local Setup
 
 ### Controls
 | Key | Action |
