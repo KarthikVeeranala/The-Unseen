@@ -46,6 +46,7 @@ export class MenuController {
   private audioCtx: AudioContext | null = null;
   private activeView: 'none' | 'settings' | 'credits' | 'difficulty' = 'none';
   private confirmingTitleExit = false;
+  private hasPlayedThisSession = false;
 
   public constructor(
     private settings: SettingsStore,
@@ -360,7 +361,7 @@ export class MenuController {
   public refreshContinueButton(): void {
     const btn = this.titleEl.querySelector('#btn-continue');
     if (!btn) return;
-    const hasSave = Boolean(localStorage.getItem('unseen_save_v1'));
+    const hasSave = this.hasPlayedThisSession && Boolean(localStorage.getItem('unseen_save_v1'));
     btn.classList.toggle('hidden', !hasSave);
   }
 
@@ -458,6 +459,7 @@ export class MenuController {
       btn.addEventListener('click', () => {
         const diff = btn.getAttribute('data-diff') as DifficultyMode;
         this.settings.update({ difficulty: diff });
+        this.hasPlayedThisSession = true;
         this.playSoftTap(320);
         this.closeModal();
         this.hideTitle();
