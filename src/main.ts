@@ -104,6 +104,10 @@ class GameBootstrapPhase1 {
     this.inGame = true;
     this.titleDiorama.setActive(false);
     this.camera.fov = 62;
+    this.camera.up.set(0, 1, 0);
+    this.yaw = 0;
+    this.pitch = 0;
+    this.camera.rotation.set(0, 0, 0, 'YXZ');
     this.camera.updateProjectionMatrix();
     this.psycheHud.setVisible(true);
     this.psycheHud.setCharacter('guy');
@@ -207,6 +211,7 @@ class GameBootstrapPhase1 {
     this.camera.rotation.order = 'YXZ';
     this.camera.rotation.y = this.yaw;
     this.camera.rotation.x = this.pitch;
+    this.camera.rotation.z = 0;
   }
 
   private animate = (): void => {

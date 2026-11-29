@@ -3,7 +3,10 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 export class TitleDiorama {
   private group = new THREE.Group();
+  private curseRoot: THREE.Object3D | null = null;
   private curseMixer: THREE.AnimationMixer | null = null;
+  private curseIdleAction: THREE.AnimationAction | null = null;
+  private curseStalkAction: THREE.AnimationAction | null = null;
   private deskLamp: THREE.PointLight;
   private rimLight: THREE.SpotLight;
   private dustPoints: THREE.Points | null = null;
@@ -109,22 +112,29 @@ export class TitleDiorama {
       // Non-fatal
     }
 
-    // THE UNMARKED (curse.glb) normalized cleanly to 2.02m lurking behind Room_101 desks
+    // THE UNMARKED (curse.glb) normalized cleanly to 2.02m lurking & prowling behind Room_101 desks
     try {
       const curseGltf = await loader.loadAsync('/assets/models/curse.glb');
       const curse = curseGltf.scene;
-      curse.position.set(6.9, 0, 8.2);
+      curse.position.set(7.4, 0, 8.15);
       curse.rotation.y = 0.92;
       this.normalizeOnSurface(curse, 2.02, 0.0);
       this.group.add(curse);
+      this.curseRoot = curse;
 
+      this.curseMixer = new THREE.AnimationMixer(curse);
       const idleClip =
         curseGltf.animations.find((a) => a.name === 'Curse_Idle') ?? curseGltf.animations[0];
+      const stalkClip =
+        curseGltf.animations.find((a) => a.name === 'Curse_Stalk') ?? idleClip;
       if (idleClip) {
-        this.curseMixer = new THREE.AnimationMixer(curse);
-        const act = this.curseMixer.clipAction(idleClip);
-        act.timeScale = 0.58;
-        act.play();
+        this.curseIdleAction = this.curseMixer.clipAction(idleClip);
+        this.curseIdleAction.timeScale = 0.72;
+      }
+      if (stalkClip) {
+        this.curseStalkAction = this.curseMixer.clipAction(stalkClip);
+        this.curseStalkAction.timeScale = 0.52;
+        this.curseStalkAction.play();
       }
     } catch (e) {
       console.warn('TitleDiorama curse load warning:', e);
@@ -141,6 +151,27 @@ export class TitleDiorama {
 
     if (this.curseMixer) {
       this.curseMixer.update(dt);
+    }
+
+    // Eerie slow prowling patrol across back of Room_101 aisle/doorway + occasional twitchy pause
+    if (this.curseRoot) {
+      const phase = elapsed * 0.28;
+      const patrol = Math.sin(phase);
+      const speed = Math.abs(Math.cos(phase));
+      const x = 7.45 + patrol * 1.15;
+      const z = 8.15 + Math.cos(phase * 0.7) * 0.55;
+      this.curseRoot.position.x = x;
+      this.curseRoot.position.z = z;
+      // Turn organically along stalk path and glance back toward desk when slowing
+      const lookYaw = speed > 0.25 ? (Math.cos(phase) >= 0 ? 1.25 : -1.85) : 0.95;
+      this.curseRoot.rotation.y += (lookYaw - this.curseRoot.rotation.y) * Math.min(1, dt * 2.2);
+      if (this.curseIdleAction && this.curseStalkAction) {
+        const stalkWeight = speed > 0.22 ? 1 : 0;
+        this.curseStalkAction.setEffectiveWeight(stalkWeight);
+        this.curseIdleAction.setEffectiveWeight(1 - stalkWeight);
+        if (!this.curseIdleAction.isRunning()) this.curseIdleAction.play();
+      }
+      this.rimLight.target.position.set(x, 1.35, z);
     }
 
     // Subtle organic lamp voltage dip + rare unsettling shadow flicker

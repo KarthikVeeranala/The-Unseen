@@ -101,24 +101,36 @@ export class PsycheHud {
   private redrawInkLine(stress: number): void {
     this.inkBarSvg.innerHTML = '';
     const rc = rough.svg(this.inkBarSvg);
-    const fill = Math.max(10, Math.round((1 - stress) * 156));
-    // Track background graphite smudge
+    const maxW = 158;
+    const fill = Math.max(12, Math.round((1 - stress) * maxW));
+
+    // Base track groove (matches visual plan board Option B)
     this.inkBarSvg.appendChild(
-      rc.line(2, 8, 160, 8, {
-        stroke: 'rgba(255,255,255,0.16)',
-        strokeWidth: 3,
-        roughness: 1.4,
+      rc.line(2, 8, maxW, 8, {
+        stroke: 'rgba(255,255,255,0.18)',
+        strokeWidth: 4,
+        roughness: 0.4,
       })
     );
-    // Ragged active composure stroke (Option B)
-    this.inkBarSvg.appendChild(
-      rc.line(2, 8, fill, 8, {
-        stroke: stress > 0.65 ? '#b93440' : '#dbd5c9',
-        strokeWidth: 3.4,
-        roughness: 1.9 + stress * 1.1,
-        bowing: 1.2,
-      })
-    );
+
+    // Build authentic jagged hand-scribbled zigzag points along the active length
+    const pts: Array<[number, number]> = [];
+    const step = 4;
+    const amp = 1.6 + stress * 1.4;
+    for (let x = 2; x <= fill; x += step) {
+      const zig = Math.sin(x * 0.45) * amp;
+      pts.push([x, 8 + zig]);
+    }
+    if (pts.length >= 2) {
+      this.inkBarSvg.appendChild(
+        rc.linearPath(pts, {
+          stroke: stress > 0.65 ? '#b93440' : '#dad4c8',
+          strokeWidth: 2.8,
+          roughness: 0.9,
+          bowing: 0.4,
+        })
+      );
+    }
 
     // Subtle hairline portrait fracture when composure is critically low
     this.fractureSvg.innerHTML = '';
