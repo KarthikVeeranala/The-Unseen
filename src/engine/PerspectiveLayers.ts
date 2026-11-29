@@ -31,6 +31,7 @@ export class PerspectiveLayers {
   private crtCtx: CanvasRenderingContext2D | null = null;
   private crtTex: THREE.CanvasTexture | null = null;
   private currentId: CharacterId = 'guy';
+  private transPerspective = false;
 
   public constructor(private scene: THREE.Scene) {
     this.guyGroup.name = 'Perspective_Layer1_GUY_Abandonment';
@@ -170,9 +171,9 @@ export class PerspectiveLayers {
       depthWrite: false,
     });
     const matHaze = new THREE.MeshBasicMaterial({
-      color: 0x262930,
+      color: 0x3b3e44,
       transparent: true,
-      opacity: opacity * 0.28,
+      opacity: opacity * 0.35,
       depthWrite: false,
     });
 
@@ -280,6 +281,22 @@ export class PerspectiveLayers {
     return new THREE.CanvasTexture(cv);
   }
 
+  public setTransPerspective(enabled: boolean, camera?: THREE.PerspectiveCamera): void {
+    this.transPerspective = enabled;
+    if (enabled) {
+      this.guyGroup.visible = true;
+      this.girlGroup.visible = true;
+      this.scene.background = new THREE.Color(0x0b070b);
+      this.scene.fog = new THREE.FogExp2(0x160d14, 0.098);
+      if (camera) {
+        camera.fov = 59;
+        camera.updateProjectionMatrix();
+      }
+    } else {
+      this.apply(this.currentId, undefined, camera);
+    }
+  }
+
   public apply(
     who: CharacterId,
     activeFlashlight?: THREE.SpotLight,
@@ -288,8 +305,13 @@ export class PerspectiveLayers {
     this.currentId = who;
     const isGuy = who === 'guy';
 
-    this.guyGroup.visible = isGuy;
-    this.girlGroup.visible = !isGuy;
+    if (this.transPerspective) {
+      this.guyGroup.visible = true;
+      this.girlGroup.visible = true;
+    } else {
+      this.guyGroup.visible = isGuy;
+      this.girlGroup.visible = !isGuy;
+    }
 
     if (isGuy) {
       // Bleached desolate ash-gray emptiness (wide, cold, abandoned)

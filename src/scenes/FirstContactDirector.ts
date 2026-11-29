@@ -1,13 +1,23 @@
 import * as THREE from 'three';
 import { CharacterController } from '../engine/CharacterController';
+import { CollisionWorld } from '../engine/Collision';
 import { PerspectiveLayers } from '../engine/PerspectiveLayers';
 import { LoadedSchoolEnvironment } from '../engine/SceneLoader';
 import { AudioManager } from '../systems/AudioManager';
 import { CompanionAI } from '../systems/CompanionAI';
+import { CurseAI } from '../systems/CurseAI';
+import { DominoProtocol } from '../systems/DominoProtocol';
 import { RadioSystem } from '../systems/RadioSystem';
+import { ResonanceFork } from '../systems/ResonanceFork';
 import { StoryPhase } from '../types/game';
 import { PsycheHud } from '../ui/PsycheHud';
 import { StoryModals } from '../ui/StoryModals';
+
+interface StageMarker {
+  pos: THREE.Vector3;
+  triggered: boolean;
+  mesh: THREE.Group;
+}
 
 export class FirstContactDirector {
   public phase: StoryPhase = 'TITLE';
@@ -22,11 +32,23 @@ export class FirstContactDirector {
   private curseFlybyTimer = 0;
   private curseFlybyActive = false;
   private forkPickedUp = false;
+  private key203PickedUp = false;
+  private sealsBrokenCount = 0;
   private runToken = 0;
+
+  public curseAI = new CurseAI();
+  public domino = new DominoProtocol();
+  public fork = new ResonanceFork();
+  private stage1Echoes: StageMarker[] = [];
+  private stage2Seals: StageMarker[] = [];
+  private stageGroup = new THREE.Group();
+  private endingEl: HTMLDivElement;
 
   private fadeEl: HTMLDivElement;
 
   public constructor(
+    private scene: THREE.Scene,
+    private collision: CollisionWorld,
     private characters: CharacterController,
     private companion: CompanionAI,
     private audio: AudioManager,
@@ -37,11 +59,31 @@ export class FirstContactDirector {
     private getEnv: () => LoadedSchoolEnvironment | null,
     private setCameraAim: (yaw: number, pitch: number) => void,
     private getCamera: () => THREE.PerspectiveCamera,
-    private onTriggerJolt?: (amount: number) => void
+    private onTriggerJolt?: (amount: number) => void,
+    private onReturnToTitle?: () => void
   ) {
     this.fadeEl = document.createElement('div');
     this.fadeEl.className = 'scene-fade-overlay hidden';
     document.body.appendChild(this.fadeEl);
+
+    this.stageGroup.name = 'Phase5_Stage_Markers';
+    this.scene.add(this.stageGroup);
+
+    this.endingEl = document.createElement('div');
+    this.endingEl.className = 'ending-overlay hidden';
+    this.endingEl.innerHTML = `
+      <div class="ending-card">
+        <span class="ending-kicker">ACT I COMPLETE // THE UNSEEN: FIRST CONTACT</span>
+        <h2 class="ending-title">THE BELL NEVER RANG</h2>
+        <p class="ending-sub">THE UNMARKED was bound—for now. Yet the collar frequency still hums across Wing B, and Row Three remains empty.</p>
+        <button class="action-btn" id="btn-ending-title">Return to Title Menu</button>
+      </div>
+    `;
+    document.body.appendChild(this.endingEl);
+    this.endingEl.querySelector('#btn-ending-title')?.addEventListener('click', () => {
+      this.endingEl.classList.add('hidden');
+      this.onReturnToTitle?.();
+    });
   }
 
   public async beginStory(): Promise<void> {
@@ -58,14 +100,24 @@ export class FirstContactDirector {
     this.sheetInspected = false;
     this.curseFlybyActive = false;
     this.forkPickedUp = false;
+    this.key203PickedUp = false;
+    this.sealsBrokenCount = 0;
 
+    this.endingEl.classList.add('hidden');
     this.radio.reset();
     this.modals.reset();
+    this.fork.reset();
+    this.domino.reset(this.perspectives, this.getCamera());
+    this.hud.setForkBand(1, false);
     this.audio.stopDaisyLoop();
 
     const env = this.getEnv();
     const actors = this.characters.actors;
     if (!env || !actors) return;
+
+    this.curseAI.reset(env.curseActor);
+    this.buildStageMarkers();
+    if (env.schoolKey203) env.schoolKey203.visible = false;
 
     // Reset props & restore school ceiling lights cleanly on fresh run
     if (env.flashlight) env.flashlight.visible = true;
@@ -297,6 +349,20 @@ export class FirstContactDirector {
       }
     }
 
+    // Stage 1: Pick up School_key_203.glb in Principal_Office
+    if (this.phase === 'STAGE1_ECHO_HUNT' && !this.key203PickedUp && env.schoolKey203?.visible) {
+      const kp = env.schoolKey203.position;
+      if (Math.hypot(kp.x - active.position.x, kp.z - active.position.z) < 2.6) {
+        await this.collectKey203(env);
+        return true;
+      }
+    }
+
+    // Final Encounter: [E] also flashes Binding Paper when Curse Core is EXPOSED
+    if (this.phase === 'CURSE_ENCOUNTER' && this.curseAI.state === 'EXPOSED') {
+      if (await this.onUseBindingPaper()) return true;
+    }
+
     // Door interactions (including locked feedback)
     let bestDoor = null as typeof env.doors[number] | null;
     let bestDist = 3.0;
@@ -504,6 +570,20 @@ export class FirstContactDirector {
         }
       }
     }
+
+    // Phase 5 systems: ResonanceFork cooldown, DominoProtocol timers, CurseAI, & Stage progression
+    this.fork.update(dt);
+    this.domino.update(dt, this.perspectives, this.getCamera());
+    this.curseAI.update(
+      dt,
+      env.curseActor,
+      this.characters,
+      this.collision,
+      this.audio,
+      (newComposure) => this.hud.setComposure(newComposure),
+      (amt) => this.onTriggerJolt?.(amt)
+    );
+    this.updateStageProgression(active, env, elapsed);
   }
 
   private animateBeacon(beacon: THREE.Group, elapsed: number, dt: number): void {
@@ -894,6 +974,7 @@ export class FirstContactDirector {
     if (!active || !actors) return;
 
     this.forkPickedUp = true;
+    this.fork.unlocked = true;
     if (env.resonanceFork) env.resonanceFork.visible = false;
     if (env.forkBeacon) env.forkBeacon.visible = false;
     this.characters.playOneShot(active, 'Interact', 0.85);
@@ -944,12 +1025,265 @@ export class FirstContactDirector {
     this.phase = 'STAGE1_ECHO_HUNT';
     this.hud.setObjective(
       'Follow the ash-pale Echoes as GUY (Storage -> Lobby -> Principal Office)',
-      'it heard the fork ring'
+      'it heard the fork ring • [F] Domino Pulse'
     );
+    this.hud.setActionHint('[F] DOMINO FORK PULSE • [L] LIGHT • [TAB] SWITCH');
     await this.audio.playVoice(
       '/assets/audio/voices/bark_girl_blackout.wav',
       'GIRL',
       "Light's dead. Shut up and back away from the door—it's right outside!"
+    );
+  }
+
+  public onToggleForkBand(): void {
+    if (!this.fork.unlocked || !this.fork.band2Unlocked) return;
+    const band = this.fork.toggleBand();
+    this.audio.playFlashlightClick();
+    this.hud.setForkBand(band, true);
+    this.hud.setActionHint(
+      band === 2
+        ? '[F] BAND 2 HARMONIC STRIKE (DOMINO) • [R] BAND 1 • [B] BINDING PAPER'
+        : '[F] BAND 1 DOMINO PULSE • [R] BAND 2 • [L] LIGHT'
+    );
+  }
+
+  public async onForkStrike(): Promise<void> {
+    const active = this.characters.getActive();
+    const env = this.getEnv();
+    if (!active || !env || !this.fork.canStrike()) return;
+
+    this.fork.consumeStrikeCooldown(5.0);
+    this.characters.playOneShot(active, 'ForkStrike', 0.9, 1.1);
+
+    const protectedDoors = new Set<string>();
+    if (!this.key203PickedUp) {
+      // Keep Room 102 sealed until School_key_203 is collected in Principal_Office
+      protectedDoors.add('Door_North');
+      protectedDoors.add('Door_South');
+    }
+
+    this.domino.triggerCascade({
+      origin: active.position.clone(),
+      band: this.fork.activeBand,
+      phase: this.phase,
+      activeActor: active,
+      env,
+      curseAI: this.curseAI,
+      perspectives: this.perspectives,
+      camera: this.getCamera(),
+      audio: this.audio,
+      hud: this.hud,
+      onJolt: (amt) => this.onTriggerJolt?.(amt),
+      protectedDoorIds: protectedDoors,
+    });
+
+    // Stage 2: Check if GIRL (or Trans-Sight) struck Band 2 near a Crimson Seal in Room_102
+    if (this.phase === 'STAGE2_SEAL_RITUAL' && this.fork.activeBand === 2 && active.id === 'girl') {
+      for (const seal of this.stage2Seals) {
+        if (!seal.triggered && seal.pos.distanceTo(active.position) < 3.6) {
+          seal.triggered = true;
+          seal.mesh.visible = false;
+          this.sealsBrokenCount++;
+          this.onTriggerJolt?.(0.7);
+          if (this.sealsBrokenCount >= 3) {
+            void this.beginCurseBossEncounter(env);
+          } else {
+            this.hud.setObjective(
+              `Break Crimson Ritual Seals in Room 102 (${this.sealsBrokenCount}/3 broken)`,
+              'use [R] Band 2 + [F] Fork Pulse on each seal'
+            );
+          }
+          break;
+        }
+      }
+    }
+
+    if (this.phase === 'CURSE_ENCOUNTER' && this.curseAI.state === 'EXPOSED') {
+      void this.audio.playVoice(
+        '/assets/audio/voices/bark_girl_core_open.wav',
+        'GIRL',
+        "Core's open—flash the binding paper now!"
+      );
+    }
+  }
+
+  public async onUseBindingPaper(): Promise<boolean> {
+    if (this.phase !== 'CURSE_ENCOUNTER') return false;
+    const active = this.characters.getActive();
+    const env = this.getEnv();
+    if (!active || !env || !active.inventory.bindingPaper) return false;
+    if (this.curseAI.state !== 'EXPOSED' || active.position.distanceTo(this.curseAI.position) > 5.0) {
+      return false;
+    }
+
+    const token = this.runToken;
+    this.phase = 'ENDING_TRANSMISSION';
+    this.characters.playOneShot(active, 'Bind', 1.1, 1.0);
+    this.audio.playPaperSfx();
+    this.onTriggerJolt?.(0.95);
+    this.curseAI.kill(env.curseActor);
+
+    await this.waitMs(1400);
+    if (token !== this.runToken) return true;
+
+    await this.audio.playVoice(
+      '/assets/audio/voices/guy_13_relief.wav',
+      'GUY',
+      'Is it—did we actually do it? Is it over?'
+    );
+    if (token !== this.runToken) return true;
+
+    await this.waitMs(1100);
+    if (token !== this.runToken) return true;
+
+    await this.audio.playVoice(
+      '/assets/audio/radio_ending_tx.wav',
+      'ANTAGONIST',
+      'You silenced one echo... yet both collars are still ticking. Welcome to Wing B.'
+    );
+    if (token !== this.runToken) return true;
+
+    this.phase = 'COMPLETE';
+    this.hud.setVisible(false);
+    this.endingEl.classList.remove('hidden');
+    return true;
+  }
+
+  private buildStageMarkers(): void {
+    while (this.stageGroup.children.length > 0) {
+      this.stageGroup.remove(this.stageGroup.children[0]);
+    }
+    this.stage1Echoes = [];
+    this.stage2Seals = [];
+
+    const echoCoords = [
+      new THREE.Vector3(-6.8, 0.02, 7.6),
+      new THREE.Vector3(-0.8, 0.02, 1.4),
+      new THREE.Vector3(-10.8, 0.02, -7.8),
+    ];
+    for (const pos of echoCoords) {
+      const g = new THREE.Group();
+      g.position.copy(pos);
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.28, 0.38, 28),
+        new THREE.MeshBasicMaterial({ color: 0xa8acb4, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      g.add(ring);
+      g.visible = false;
+      this.stageGroup.add(g);
+      this.stage1Echoes.push({ pos, triggered: false, mesh: g });
+    }
+
+    const sealCoords = [
+      new THREE.Vector3(6.4, 0.02, -1.8),
+      new THREE.Vector3(9.4, 0.02, 0.2),
+      new THREE.Vector3(7.2, 0.02, 2.2),
+    ];
+    for (const pos of sealCoords) {
+      const g = new THREE.Group();
+      g.position.copy(pos);
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.32, 0.44, 6),
+        new THREE.MeshBasicMaterial({ color: 0xb91c1c, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      g.add(ring);
+      g.visible = false;
+      this.stageGroup.add(g);
+      this.stage2Seals.push({ pos, triggered: false, mesh: g });
+    }
+  }
+
+  private updateStageProgression(
+    active: { id: string; position: THREE.Vector3 },
+    env: LoadedSchoolEnvironment,
+    elapsed: number
+  ): void {
+    const transSight = this.domino.transSightRemaining > 0;
+
+    // Stage 1: GUY follows 3 ash-echoes (Storage -> Lobby -> Principal_Office)
+    const showEchoes = this.phase === 'STAGE1_ECHO_HUNT' && (active.id === 'guy' || transSight);
+    this.stage1Echoes.forEach((e, idx) => {
+      e.mesh.visible = showEchoes && !e.triggered;
+      if (e.mesh.visible) e.mesh.rotation.y = elapsed * 0.8;
+      if (this.phase === 'STAGE1_ECHO_HUNT' && active.id === 'guy' && !e.triggered) {
+        if (Math.hypot(e.pos.x - active.position.x, e.pos.z - active.position.z) < 2.2) {
+          e.triggered = true;
+          e.mesh.visible = false;
+          const echoUrls = [
+            '/assets/audio/voices/echo_01.wav',
+            '/assets/audio/voices/echo_02.wav',
+            '/assets/audio/voices/echo_03.wav',
+          ];
+          void this.audio.playVoice(echoUrls[idx], 'ECHO', `Echo ${idx + 1}: ...follow the cold air toward the office...`);
+          if (idx === 1) {
+            this.curseAI.spawnStalker(env.curseActor, new THREE.Vector3(-0.3, 0, -5.8), false);
+          }
+          if (idx === 2 && env.schoolKey203) {
+            env.schoolKey203.visible = true;
+            this.hud.setObjective('Pick up Room 102 Key in Principal Office [E]', 'the brass key glints on the desk');
+          }
+        }
+      }
+    });
+
+    // Stage 2: GIRL breaks 3 Crimson Ritual Seals in Room_102
+    const showSeals = this.phase === 'STAGE2_SEAL_RITUAL' && (active.id === 'girl' || transSight);
+    for (const s of this.stage2Seals) {
+      s.mesh.visible = showSeals && !s.triggered;
+      if (s.mesh.visible) s.mesh.rotation.y = -elapsed * 1.1;
+    }
+  }
+
+  private async collectKey203(env: LoadedSchoolEnvironment): Promise<void> {
+    const actors = this.characters.actors;
+    const active = this.characters.getActive();
+    if (!actors || !active) return;
+
+    this.key203PickedUp = true;
+    if (env.schoolKey203) env.schoolKey203.visible = false;
+    this.characters.playOneShot(active, 'Interact', 0.8);
+    this.audio.playPaperSfx();
+
+    actors.guy.inventory.key203 = true;
+    actors.girl.inventory.key203 = true;
+    actors.guy.inventory.bindingPaper = true;
+    actors.girl.inventory.bindingPaper = true;
+    this.fork.band2Unlocked = true;
+    this.fork.activeBand = 2;
+    this.hud.setInventory(active.inventory);
+    this.hud.setForkBand(2, true);
+
+    this.setDoorLocked(env, 'Door_North', false);
+    this.setDoorLocked(env, 'Door_South', false);
+
+    this.phase = 'STAGE2_SEAL_RITUAL';
+    this.hud.setObjective(
+      'Switch to GIRL [TAB] -> Break 3 Crimson Seals in Room 102 (0/3)',
+      'Band 2 Harmonic unlocked ([R] Band • [F] Domino Pulse)'
+    );
+    this.hud.setActionHint('[TAB] GIRL • [R] BAND 2 • [F] FORK PULSE • [E] DOOR');
+    void this.audio.playVoice(
+      '/assets/audio/voices/bark_girl_seal_sight.wav',
+      'GIRL',
+      'I can see the crimson seals inside 102. Keep the fork on Band 2.'
+    );
+  }
+
+  private async beginCurseBossEncounter(env: LoadedSchoolEnvironment): Promise<void> {
+    this.phase = 'CURSE_ENCOUNTER';
+    this.curseAI.spawnStalker(env.curseActor, new THREE.Vector3(2.8, 0, 0.4), true);
+    this.onTriggerJolt?.(0.85);
+    this.hud.setObjective(
+      'EXORCISE THE UNMARKED: Band 2 Fork [F] near it -> Flash Binding Paper [B / E]!',
+      'dodge with [SPACE] and strike when it lunges'
+    );
+    this.hud.setActionHint('[F] STUN (BAND 2) • [B / E] FLASH BINDING PAPER • [SPACE] DODGE');
+    void this.audio.playVoice(
+      '/assets/audio/voices/bark_girl_seal_strain.wav',
+      'GIRL',
+      "All three seals shattered—it's manifesting right in front of us!"
     );
   }
 

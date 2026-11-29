@@ -21,6 +21,8 @@ export class PsycheHud {
   private interactPromptEl: HTMLElement;
   private interactKeyEl: HTMLElement;
   private interactLabelEl: HTMLElement;
+  private dominoFeedEl: HTMLElement;
+  private dominoTimers: number[] = [];
   private strikeAnnotation: RoughAnnotationHandle | null = null;
   private currentStress = 0;
 
@@ -36,6 +38,8 @@ export class PsycheHud {
         </div>
         <div class="psyche-hint" id="hud-action-hint">WASD MOVE • SHIFT RUN • SPACE DODGE • TAB SWITCH • [E] DOOR • [L] LOCKER</div>
       </div>
+
+      <div class="domino-feed hidden" id="hud-domino-feed"></div>
 
       <div class="hud-center-anchor">
         <div class="hud-reticle-dot" id="hud-reticle-dot"></div>
@@ -96,8 +100,38 @@ export class PsycheHud {
     this.interactPromptEl = this.container.querySelector('#hud-interact-prompt') as HTMLElement;
     this.interactKeyEl = this.container.querySelector('#hud-interact-key') as HTMLElement;
     this.interactLabelEl = this.container.querySelector('#hud-interact-label') as HTMLElement;
+    this.dominoFeedEl = this.container.querySelector('#hud-domino-feed') as HTMLElement;
 
     this.redrawInkLine(0.08);
+  }
+
+  public showDominoCascade(steps: Array<{ icon: string; label: string; tone: 'env' | 'psyche' | 'entity' }>): void {
+    for (const id of this.dominoTimers) window.clearTimeout(id);
+    this.dominoTimers = [];
+    this.dominoFeedEl.innerHTML = `<div class="domino-title">DOMINO PROTOCOL — CASCADE</div>`;
+    this.dominoFeedEl.classList.remove('hidden');
+
+    steps.forEach((step, idx) => {
+      const t = window.setTimeout(() => {
+        const row = document.createElement('div');
+        row.className = `domino-step tone-${step.tone}`;
+        row.textContent = `${step.icon} ${step.label}`;
+        this.dominoFeedEl.appendChild(row);
+      }, idx * 420);
+      this.dominoTimers.push(t);
+    });
+
+    const hideT = window.setTimeout(() => {
+      this.dominoFeedEl.classList.add('hidden');
+    }, 5800);
+    this.dominoTimers.push(hideT);
+  }
+
+  public setForkBand(band: 1 | 2, unlockedBand2: boolean): void {
+    const label = this.container.querySelector('#slot-fork span');
+    if (label) {
+      label.textContent = unlockedBand2 ? `FORK [B${band}]` : 'FORK';
+    }
   }
 
   public setInteractPrompt(keyLabel: string | null, actionLabel?: string): void {

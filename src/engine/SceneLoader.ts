@@ -9,6 +9,9 @@ export interface CurseActor {
   mixer: THREE.AnimationMixer;
   stalk: THREE.AnimationAction | null;
   idle: THREE.AnimationAction | null;
+  attack: THREE.AnimationAction | null;
+  exposed: THREE.AnimationAction | null;
+  death: THREE.AnimationAction | null;
 }
 
 export interface LoadedSchoolEnvironment {
@@ -461,11 +464,18 @@ export class SceneLoader {
       scene.add(wrap);
 
       const cMixer = new THREE.AnimationMixer(cScene);
-      const stalkClip = curseRes.value.animations.find((a) => a.name === 'Curse_Stalk') ?? curseRes.value.animations[0];
-      const idleClip = curseRes.value.animations.find((a) => a.name === 'Curse_Idle') ?? curseRes.value.animations[0];
-      const stalk = stalkClip ? cMixer.clipAction(stalkClip) : null;
-      const idle = idleClip ? cMixer.clipAction(idleClip) : null;
-      curseActor = { root: wrap, mixer: cMixer, stalk, idle };
+      const findClip = (name: string) =>
+        curseRes.value.animations.find((a) => a.name === name) ?? curseRes.value.animations[0];
+      const stalk = findClip('Curse_Stalk') ? cMixer.clipAction(findClip('Curse_Stalk')) : null;
+      const idle = findClip('Curse_Idle') ? cMixer.clipAction(findClip('Curse_Idle')) : null;
+      const attack = findClip('Curse_Attack') ? cMixer.clipAction(findClip('Curse_Attack')) : null;
+      const exposed = findClip('Curse_Exposed') ? cMixer.clipAction(findClip('Curse_Exposed')) : null;
+      const death = findClip('Curse_Death') ? cMixer.clipAction(findClip('Curse_Death')) : null;
+      if (death) {
+        death.setLoop(THREE.LoopOnce, 1);
+        death.clampWhenFinished = true;
+      }
+      curseActor = { root: wrap, mixer: cMixer, stalk, idle, attack, exposed, death };
     } else {
       console.warn('curse.glb load warning:', curseRes.reason);
     }

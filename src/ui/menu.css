@@ -1067,3 +1067,113 @@ body,
   letter-spacing: 1.2px;
   color: var(--muted-text);
 }
+
+.domino-feed {
+  position: fixed;
+  top: 76px;
+  right: 26px;
+  width: min(370px, 42vw);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 13px;
+  background: rgba(10, 9, 12, 0.88);
+  border: 1px solid rgba(212, 165, 110, 0.48);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.78);
+  pointer-events: none;
+  z-index: 26;
+}
+
+.domino-feed.hidden {
+  display: none;
+}
+
+.domino-title {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: #e8c47a;
+  font-weight: 700;
+  border-bottom: 1px solid rgba(232, 196, 122, 0.24);
+  padding-bottom: 4px;
+}
+
+.domino-step {
+  font-size: 12px;
+  line-height: 1.35;
+  padding: 5px 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border-left: 3px solid #d4a56e;
+  color: #e8e2d8;
+  animation: dominoSlideIn 220ms ease-out;
+}
+
+.domino-step.tone-env {
+  border-left-color: #eab308;
+}
+
+.domino-step.tone-psyche {
+  border-left-color: #a855f7;
+}
+
+.domino-step.tone-entity {
+  border-left-color: #dc2626;
+  color: #fca5a5;
+}
+
+@keyframes dominoSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.ending-overlay {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(16, 10, 12, 0.96), #040406 80%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+  color: #e8e2d8;
+  text-align: center;
+  padding: 32px;
+}
+
+.ending-overlay.hidden {
+  display: none;
+}
+
+.ending-card {
+  max-width: 600px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 32px 36px;
+  background: rgba(12, 11, 14, 0.92);
+  border: 1px solid rgba(212, 165, 110, 0.35);
+}
+
+.ending-kicker {
+  font-size: 12px;
+  letter-spacing: 0.22em;
+  color: #d4a56e;
+}
+
+.ending-title {
+  font-family: var(--font-display);
+  font-size: 34px;
+  letter-spacing: 2px;
+  margin: 0;
+}
+
+.ending-sub {
+  font-size: 15px;
+  line-height: 1.6;
+  color: #bcb4a8;
+  margin: 0;
+}

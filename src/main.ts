@@ -72,6 +72,8 @@ class GameMain {
     this.storyModals = new StoryModals(document.body, this.audio);
 
     this.director = new FirstContactDirector(
+      this.scene,
+      this.collision,
       this.characters,
       this.companion,
       this.audio,
@@ -85,7 +87,8 @@ class GameMain {
         this.pitch = p;
       },
       () => this.camera,
-      (amt) => this.postFx.triggerJolt(amt)
+      (amt) => this.postFx.triggerJolt(amt),
+      () => this.returnToTitle()
     );
 
     this.menu = new MenuController(
@@ -249,15 +252,27 @@ class GameMain {
       } else if (e.code === 'Enter') {
         this.audio.skipActiveVoice();
       } else if (e.code === 'KeyL') {
-        this.testSlamLocker();
-      } else if (e.code === 'Space') {
-        e.preventDefault();
-        this.characters.triggerDodge(this.keys, this.yaw);
-      } else if (e.code === 'KeyF') {
         const active = this.characters.getActive();
         if (active && active.inventory.flashlight) {
           active.flashlightEnabled = !active.flashlightEnabled;
           this.audio.playFlashlightClick();
+        }
+      } else if (e.code === 'KeyR') {
+        this.director.onToggleForkBand();
+      } else if (e.code === 'KeyB') {
+        void this.director.onUseBindingPaper();
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        this.characters.triggerDodge(this.keys, this.yaw);
+      } else if (e.code === 'KeyF') {
+        if (this.director.fork.unlocked) {
+          void this.director.onForkStrike();
+        } else {
+          const active = this.characters.getActive();
+          if (active && active.inventory.flashlight) {
+            active.flashlightEnabled = !active.flashlightEnabled;
+            this.audio.playFlashlightClick();
+          }
         }
       }
     });
