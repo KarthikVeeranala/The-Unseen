@@ -81,25 +81,44 @@ export class HorrorAtmosphere {
       this.applySurfaceDust(schoolRoot, dustTex);
     }
 
-    // 4. Subtle wall water-leak stains + ceiling scorch beneath shorted light
+    // 4. Subtle wall water-leak stains snapped flush to real Hallway_Lobby walls + ceiling scorch
+    const wallMeshes: THREE.Object3D[] = [];
+    schoolRoot.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh && (o.name.includes('Wall') || (o.parent?.name ?? '').includes('Wall'))) {
+        wallMeshes.push(o);
+      }
+    });
+    const ray = new THREE.Raycaster();
+    const snapToWall = (origin: THREE.Vector3, dir: THREE.Vector3, fallbackX: number, fallbackRy: number) => {
+      ray.set(origin, dir);
+      const hits = ray.intersectObjects(wallMeshes, true);
+      if (hits.length > 0 && hits[0].distance < 6.0) {
+        const p = hits[0].point.clone().addScaledVector(dir, -0.02);
+        return { pos: p, ry: dir.x < 0 ? Math.PI / 2 : -Math.PI / 2 };
+      }
+      return { pos: new THREE.Vector3(fallbackX, origin.y, origin.z), ry: fallbackRy };
+    };
+
     if (leak1Img) {
       const leakTex1 = this.makeLumaTexture(leak1Img, [24, 18, 16], true, 0.85);
+      const hit = snapToWall(new THREE.Vector3(0, 1.55, 4.5), new THREE.Vector3(-1, 0, 0), -3.95, Math.PI / 2);
       const m = new THREE.Mesh(
         new THREE.PlaneGeometry(2.1, 2.2),
         new THREE.MeshBasicMaterial({ map: leakTex1, transparent: true, opacity: 0.48, depthWrite: false })
       );
-      m.position.set(-1.94, 1.55, 4.5);
-      m.rotation.y = Math.PI / 2;
+      m.position.copy(hit.pos);
+      m.rotation.y = hit.ry;
       this.sharedGroup.add(m);
     }
     if (leak2Img) {
       const leakTex2 = this.makeLumaTexture(leak2Img, [24, 18, 16], true, 0.85);
+      const hit = snapToWall(new THREE.Vector3(0, 1.55, 3.9), new THREE.Vector3(1, 0, 0), 3.95, -Math.PI / 2);
       const m = new THREE.Mesh(
         new THREE.PlaneGeometry(2.1, 2.2),
         new THREE.MeshBasicMaterial({ map: leakTex2, transparent: true, opacity: 0.46, depthWrite: false })
       );
-      m.position.set(1.94, 1.55, 3.9);
-      m.rotation.y = -Math.PI / 2;
+      m.position.copy(hit.pos);
+      m.rotation.y = hit.ry;
       this.sharedGroup.add(m);
     }
     if (scorchImg) {

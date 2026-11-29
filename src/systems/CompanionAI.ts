@@ -14,6 +14,7 @@ function normalizeAngle(rad: number): number {
  * and natural neck/head bone look-at blended post-mixer.
  */
 export class CompanionAI {
+  public frozen = false;
   private reactionDelay = 0;
   private lookTarget = new THREE.Vector3();
   private headYaw = 0;
@@ -42,6 +43,10 @@ export class CompanionAI {
     const player = chars.getActive();
     const companion = chars.getCompanion();
     if (!player || !companion) return;
+    if (this.frozen) {
+      companion.mixer.update(dt);
+      return;
+    }
 
     this.reactionDelay = Math.max(0, this.reactionDelay - dt);
 
@@ -158,10 +163,10 @@ export class CompanionAI {
     const head = companion.headBone;
     if (!head || !head.parent) return;
 
-    // Anti-accumulation guard: if mixer did not overwrite head.quaternion this tick, restore base pose first.
+    // Anti-accumulation guard: restore base pose if mixer didn't overwrite head.quaternion (with wider 0.02 rad tolerance)
     const prevPost = this.lastPostQuats.get(companion.id);
     const prevBase = this.lastBaseQuats.get(companion.id);
-    if (prevPost && prevBase && head.quaternion.angleTo(prevPost) < 1e-4) {
+    if (prevPost && prevBase && head.quaternion.angleTo(prevPost) < 0.02) {
       head.quaternion.copy(prevBase);
     }
     this.lastBaseQuats.set(companion.id, head.quaternion.clone());
@@ -171,8 +176,8 @@ export class CompanionAI {
       const parentQuat = new THREE.Quaternion();
       head.parent.getWorldQuaternion(parentQuat);
       const localUp = new THREE.Vector3(0, 1, 0).applyQuaternion(parentQuat.invert()).normalize();
-      const qDelta = new THREE.Quaternion().setFromAxisAngle(localUp, this.headYaw * 0.72);
-      head.quaternion.premultiply(qDelta);
+      const qDelta = new THREE.Quaternion().setFromAxisAngle(localUp, this.headYaw * 0.65);
+      head.quaternion.copy(this.lastBaseQuats.get(companion.id)!).premultiply(qDelta);
     }
     this.lastPostQuats.set(companion.id, head.quaternion.clone());
   }

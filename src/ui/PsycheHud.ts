@@ -22,6 +22,10 @@ export class PsycheHud {
   private interactKeyEl: HTMLElement;
   private interactLabelEl: HTMLElement;
   private dominoFeedEl: HTMLElement;
+  private waypointEl: HTMLElement;
+  private waypointLabelEl: HTMLElement;
+  private cinemaTopEl: HTMLElement;
+  private cinemaBotEl: HTMLElement;
   private dominoTimers: number[] = [];
   private strikeAnnotation: RoughAnnotationHandle | null = null;
   private currentStress = 0;
@@ -40,6 +44,12 @@ export class PsycheHud {
       </div>
 
       <div class="domino-feed hidden" id="hud-domino-feed"></div>
+      <div class="hud-waypoint hidden" id="hud-waypoint">
+        <span class="waypoint-diamond">◆</span>
+        <span class="waypoint-label" id="hud-waypoint-label"></span>
+      </div>
+      <div class="cinema-bar cinema-bar-top hidden" id="cinema-top"></div>
+      <div class="cinema-bar cinema-bar-bot hidden" id="cinema-bot"></div>
 
       <div class="hud-center-anchor">
         <div class="hud-reticle-dot" id="hud-reticle-dot"></div>
@@ -101,8 +111,28 @@ export class PsycheHud {
     this.interactKeyEl = this.container.querySelector('#hud-interact-key') as HTMLElement;
     this.interactLabelEl = this.container.querySelector('#hud-interact-label') as HTMLElement;
     this.dominoFeedEl = this.container.querySelector('#hud-domino-feed') as HTMLElement;
+    this.waypointEl = this.container.querySelector('#hud-waypoint') as HTMLElement;
+    this.waypointLabelEl = this.container.querySelector('#hud-waypoint-label') as HTMLElement;
+    this.cinemaTopEl = this.container.querySelector('#cinema-top') as HTMLElement;
+    this.cinemaBotEl = this.container.querySelector('#cinema-bot') as HTMLElement;
 
     this.redrawInkLine(0.08);
+  }
+
+  public setWaypoint(xPx: number, yPx: number, label: string, distMeters: number, visible: boolean): void {
+    if (!visible) {
+      this.waypointEl.classList.add('hidden');
+      return;
+    }
+    this.waypointEl.classList.remove('hidden');
+    this.waypointEl.style.left = `${Math.round(xPx)}px`;
+    this.waypointEl.style.top = `${Math.round(yPx)}px`;
+    this.waypointLabelEl.textContent = `${label} • ${Math.max(1, Math.round(distMeters))}m`;
+  }
+
+  public setCinematicBars(active: boolean): void {
+    this.cinemaTopEl.classList.toggle('hidden', !active);
+    this.cinemaBotEl.classList.toggle('hidden', !active);
   }
 
   public showDominoCascade(steps: Array<{ icon: string; label: string; tone: 'env' | 'psyche' | 'entity' }>): void {

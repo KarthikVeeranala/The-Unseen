@@ -5,7 +5,7 @@ export class StoryModals {
   private sheetEl: HTMLDivElement;
   private dialEl: HTMLDivElement;
   private freqReadoutEl!: HTMLSpanElement;
-  private needleEl!: HTMLImageElement;
+  private needleEl!: HTMLDivElement;
   private sliderEl!: HTMLInputElement;
 
   private activeModal: 'none' | 'sheet' | 'dial' = 'none';
@@ -51,9 +51,12 @@ export class StoryModals {
           <h3>PORTABLE RADIO TUNER</h3>
           <span class="dial-freq-readout" id="dial-freq-readout">85.0 MHz</span>
         </div>
-        <div class="dial-stage">
-          <img class="dial-stage-bg" src="/assets/ui/ui_radio_dial_empty.png" alt="Analog Radio Dial" />
-          <img class="dial-needle" id="dial-needle" src="/assets/ui/ui_radio_needle.png" alt="" />
+        <div class="dial-stage dial-vintage">
+          <div class="dial-scale-ticks">
+            <span>84</span><span>85</span><span>86</span><span>87</span><span>88</span><span>89</span><span>90</span><span>91</span><span>92</span>
+          </div>
+          <div class="dial-scale-line"></div>
+          <div class="dial-needle-hairline" id="dial-needle"></div>
         </div>
         <input class="dial-slider" id="dial-slider" type="range" min="84.0" max="92.0" step="0.1" value="85.0" />
         <div class="dial-footer">
@@ -65,7 +68,7 @@ export class StoryModals {
     this.root.appendChild(this.dialEl);
 
     this.freqReadoutEl = this.dialEl.querySelector('#dial-freq-readout') as HTMLSpanElement;
-    this.needleEl = this.dialEl.querySelector('#dial-needle') as HTMLImageElement;
+    this.needleEl = this.dialEl.querySelector('#dial-needle') as HTMLDivElement;
     this.sliderEl = this.dialEl.querySelector('#dial-slider') as HTMLInputElement;
 
     this.sheetEl.querySelector('#btn-sheet-close')?.addEventListener('click', () => this.closeSheet());

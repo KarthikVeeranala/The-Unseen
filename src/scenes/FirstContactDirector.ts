@@ -34,6 +34,7 @@ export class FirstContactDirector {
   private forkPickedUp = false;
   private key203PickedUp = false;
   private sealsBrokenCount = 0;
+  private interactLocked = false;
   private runToken = 0;
 
   public curseAI = new CurseAI();
@@ -102,6 +103,12 @@ export class FirstContactDirector {
     this.forkPickedUp = false;
     this.key203PickedUp = false;
     this.sealsBrokenCount = 0;
+    this.interactLocked = true;
+    this.characters.inputLocked = true;
+    this.characters.cameraOverride = null;
+    this.companion.frozen = false;
+    this.hud.setCinematicBars(false);
+    this.hud.setWaypoint(0, 0, '', 0, false);
 
     this.endingEl.classList.add('hidden');
     this.radio.reset();
@@ -177,15 +184,12 @@ export class FirstContactDirector {
     this.hud.setComposure(guy.composure);
     this.hud.setInventory(guy.inventory);
     this.hud.setSwitchStatus('guy', 0, false);
-    this.hud.setObjective(
-      'Pick up the flashlight on the desk across Room 101',
-      'someone left row three blank in the register'
-    );
-    this.hud.setActionHint('WASD MOVE • [E] PICKUP / INTERACT • [ESC] MENU');
+    this.hud.setObjective('Waking up in Room 101...', 'listen carefully');
+    this.hud.setActionHint('WAIT FOR VOICE LINE...');
 
-    // Let GUY stand up completely before speaking, with a natural beat between lines
-    this.characters.playOneShot(guy, 'WakeUp', 1.65, 1.15);
-    await this.waitMs(1850);
+    // Snap immediately to frame 0 of WakeUp (lying on the floor) and stand up cleanly
+    this.characters.playOneShot(guy, 'WakeUp', 1.8, 1.1, 0);
+    await this.waitMs(1900);
     if (token !== this.runToken || this.phase !== 'GUY_ROOM_EXPLORE') return;
 
     await this.audio.playVoice(
@@ -195,7 +199,7 @@ export class FirstContactDirector {
     );
     if (token !== this.runToken || this.phase !== 'GUY_ROOM_EXPLORE') return;
 
-    await this.waitMs(1350);
+    await this.waitMs(950);
     if (token !== this.runToken || this.phase !== 'GUY_ROOM_EXPLORE') return;
 
     await this.audio.playVoice(
@@ -203,6 +207,15 @@ export class FirstContactDirector {
       'GUY',
       "Zero bars, no texts... ha, awesome. Look, if this is a senior prank, it's a terrible one—everyone's bags are still on the hooks! Hello?!"
     );
+    if (token !== this.runToken || this.phase !== 'GUY_ROOM_EXPLORE') return;
+
+    this.characters.inputLocked = false;
+    this.interactLocked = false;
+    this.hud.setObjective(
+      'Pick up the Flashlight on the desk in Room 101',
+      'aim the center dot at the flashlight and press [E]'
+    );
+    this.hud.setActionHint('WASD MOVE • AIM + [E] PICKUP / INTERACT • [ESC] MENU');
   }
 
   public onPerspectiveChanged(): void {
@@ -270,6 +283,7 @@ export class FirstContactDirector {
   }
 
   public async onInteract(): Promise<boolean> {
+    if (this.interactLocked) return false;
     if (this.modals.isOpen()) {
       this.modals.closeSheet();
       return true;
@@ -279,17 +293,29 @@ export class FirstContactDirector {
     const active = this.characters.getActive();
     if (!env || !active) return false;
 
+    const cam = this.getCamera();
+    const camDir = new THREE.Vector3();
+    cam.getWorldDirection(camDir);
+    camDir.y = 0;
+    camDir.normalize();
+
+    const isAimedAt = (pos: { x: number; z: number }, maxDist: number, minDot = 0.88): boolean => {
+      const dx = pos.x - active.position.x;
+      const dz = pos.z - active.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > maxDist || dist < 0.05) return false;
+      const dot = (dx / dist) * camDir.x + (dz / dist) * camDir.z;
+      return dot >= minDot;
+    };
+
     // Scene 1A: GUY interacts inside Room_101
     if (this.phase === 'GUY_ROOM_EXPLORE' && active.id === 'guy') {
-      if (env.flashlight && env.flashlight.visible) {
-        const fPos = env.flashlight.position;
-        if (Math.hypot(fPos.x - active.position.x, fPos.z - active.position.z) < 2.4) {
-          await this.triggerGuyFlashlightCollapse(env);
-          return true;
-        }
+      if (env.flashlight && env.flashlight.visible && isAimedAt(env.flashlight.position, 2.5, 0.86)) {
+        await this.triggerGuyFlashlightCollapse(env);
+        return true;
       }
 
-      if (!this.deskEchoTriggered && Math.hypot(11.6 - active.position.x, 9.2 - active.position.z) < 2.8) {
+      if (!this.deskEchoTriggered && isAimedAt({ x: 11.6, z: 9.2 }, 2.6, 0.86)) {
         this.deskEchoTriggered = true;
         this.characters.playOneShot(active, 'Interact', 0.8);
         this.audio.playPaperSfx();
@@ -305,28 +331,30 @@ export class FirstContactDirector {
 
     // Scene 1B: GIRL picks up small_radio.glb on Teacher_Desk3 in Room_204
     if (this.phase === 'GIRL_WAKE_RADIO' && active.id === 'girl' && !this.radio.pickedUp) {
-      if (active.position.distanceTo(this.radio.propPosition) < 2.5) {
+      if (isAimedAt(this.radio.propPosition, 2.5, 0.86)) {
+        this.interactLocked = true;
         this.characters.playOneShot(active, 'Interact', 0.85);
         this.radio.pickUp();
         active.inventory.radio = true;
+        this.characters.setEquippedHandItem(active, 'radio');
         this.hud.setInventory(active.inventory);
         this.audio.playPaperSfx();
-        this.hud.setObjective('Press [Q] to switch the Portable Radio OFF', 'the casing is warm');
-        this.hud.setActionHint('[Q] RADIO POWER • WASD MOVE • [E] DOOR');
         await this.waitMs(450);
-        void this.audio.playVoice(
+        await this.audio.playVoice(
           '/assets/audio/voices/girl_03_pickup_radio.wav',
           'GIRL',
           "No power cable. Battery latch is rusted shut... and the casing's warm. Whatever this is, shut up."
         );
+        this.interactLocked = false;
+        this.hud.setObjective('Press [Q] to switch the Portable Radio OFF', 'the casing is warm');
+        this.hud.setActionHint('[Q] RADIO OFF • [C] HAND WHEEL • WASD MOVE');
         return true;
       }
     }
 
     // Scene 3: Inspect Attendance Register on Archive_Worktable in AV_Records
     if (this.phase === 'COOP_RECORDS_CLUE' && env.attendanceRegister) {
-      const regPos = env.attendanceRegister.position;
-      if (Math.hypot(regPos.x - active.position.x, regPos.z - active.position.z) < 2.6) {
+      if (isAimedAt(env.attendanceRegister.position, 2.6, 0.86)) {
         this.characters.playOneShot(active, 'Interact', 0.75);
         const token = this.runToken;
         this.modals.openSheet(() => {
@@ -342,8 +370,7 @@ export class FirstContactDirector {
 
     // Scene 4: Grab Resonance Fork (fork.glb) on Flashlight_Table inside Storage
     if (this.phase === 'STORAGE_FORK_DISCOVERY' && !this.forkPickedUp && env.resonanceFork) {
-      const fkPos = env.resonanceFork.position;
-      if (Math.hypot(fkPos.x - active.position.x, fkPos.z - active.position.z) < 2.5) {
+      if (isAimedAt(env.resonanceFork.position, 2.5, 0.86)) {
         await this.triggerForkPickupAndBlackout(env);
         return true;
       }
@@ -351,8 +378,7 @@ export class FirstContactDirector {
 
     // Stage 1: Pick up School_key_203.glb in Principal_Office
     if (this.phase === 'STAGE1_ECHO_HUNT' && !this.key203PickedUp && env.schoolKey203?.visible) {
-      const kp = env.schoolKey203.position;
-      if (Math.hypot(kp.x - active.position.x, kp.z - active.position.z) < 2.6) {
+      if (isAimedAt(env.schoolKey203.position, 2.6, 0.86)) {
         await this.collectKey203(env);
         return true;
       }
@@ -363,12 +389,12 @@ export class FirstContactDirector {
       if (await this.onUseBindingPaper()) return true;
     }
 
-    // Door interactions (including locked feedback)
+    // Door interactions (strict reticle aim)
     let bestDoor = null as typeof env.doors[number] | null;
-    let bestDist = 3.0;
+    let bestDist = 2.9;
     for (const d of env.doors) {
       const dist = Math.hypot(d.position.x - active.position.x, d.position.z - active.position.z);
-      if (dist < bestDist) {
+      if (dist < bestDist && isAimedAt(d.position, 2.9, 0.82)) {
         bestDist = dist;
         bestDoor = d;
       }
@@ -429,10 +455,10 @@ export class FirstContactDirector {
     if (token !== this.runToken) return;
 
     this.hud.setObjective(
-      'Exit Room 204 into Hallway_Lobby',
+      'Exit Room 204 through Room 204 North Door',
       'latch snapped open from the outside'
     );
-    this.hud.setActionHint('[E] OPEN Door_North6 • WASD MOVE • [Q] RADIO');
+    this.hud.setActionHint('[E] OPEN Room 204 North Door • WASD MOVE • [Q] RADIO');
     await this.audio.playVoice(
       '/assets/audio/voices/girl_04_radio_off_shift.wav',
       'GIRL',
@@ -468,12 +494,13 @@ export class FirstContactDirector {
       this.hud.setInventory(actors.guy.inventory);
       this.hud.setSwitchStatus('guy', 2.5, true);
       this.hud.setObjective(
-        'Exit Room 101 through the south door into Hallway_Lobby',
+        'Exit Room 101 through Room 101 South Door',
         'someone is moving near the lockers'
       );
-      this.hud.setActionHint('[E] OPEN Door_South2 • WASD MOVE • [TAB] SWITCH');
+      this.hud.setActionHint('[E] OPEN Room 101 South Door • WASD MOVE • [C] HAND WHEEL');
 
-      this.characters.playOneShot(actors.guy, 'WakeUp', 1.6, 1.15);
+      this.audio.playDoorRattle();
+      this.characters.playOneShot(actors.guy, 'WakeUp', 1.6, 1.15, 0);
       await this.waitMs(1750);
       if (token !== this.runToken) return true;
 
@@ -584,6 +611,7 @@ export class FirstContactDirector {
       (amt) => this.onTriggerJolt?.(amt)
     );
     this.updateStageProgression(active, env, elapsed);
+    this.updateWaypoint(active, env);
   }
 
   private animateBeacon(beacon: THREE.Group, elapsed: number, dt: number): void {
@@ -603,11 +631,100 @@ export class FirstContactDirector {
     }
   }
 
+  private doorLabel(id: string): string {
+    const map: Record<string, string> = {
+      Door_South2: 'Room 101 South Door',
+      Door_North2: 'Room 101 North Door',
+      Door_North6: 'Room 204 North Door',
+      Door_South6: 'Room 204 South Door',
+      Door_South3: 'AV & Records Door',
+      Door_North3: 'AV & Records North Door',
+      Door_North: 'Room 102 North Door',
+      Door_South: 'Room 102 Door',
+    };
+    return map[id] ?? id;
+  }
+
+  private updateWaypoint(active: { id: string; position: THREE.Vector3 }, env: LoadedSchoolEnvironment): void {
+    if (this.interactLocked || this.modals.isOpen() || this.characters.cameraOverride) {
+      this.hud.setWaypoint(0, 0, '', 0, false);
+      return;
+    }
+
+    let target: THREE.Vector3 | null = null;
+    let label = '';
+
+    if (this.phase === 'GUY_ROOM_EXPLORE' && env.flashlight?.visible) {
+      target = env.flashlight.position;
+      label = 'Flashlight';
+    } else if (this.phase === 'GIRL_WAKE_RADIO' && !this.radio.pickedUp) {
+      target = this.radio.propPosition;
+      label = 'Portable Radio';
+    } else if (this.phase === 'GIRL_TO_HALLWAY') {
+      const d = env.doors.find((dr) => dr.id === 'Door_North6');
+      if (d) {
+        target = new THREE.Vector3(d.position.x, 1.4, d.position.z);
+        label = 'Room 204 North Door';
+      }
+    } else if (this.phase === 'GUY_EXIT_TO_HALLWAY') {
+      const d = env.doors.find((dr) => dr.id === 'Door_South2');
+      if (d) {
+        target = new THREE.Vector3(d.position.x, 1.4, d.position.z);
+        label = 'Room 101 South Door';
+      }
+    } else if (this.phase === 'COOP_RECORDS_CLUE') {
+      if (!this.avEnteredTriggered) {
+        const d = env.doors.find((dr) => dr.id === 'Door_South3');
+        if (d) {
+          target = new THREE.Vector3(d.position.x, 1.4, d.position.z);
+          label = 'AV & Records Door';
+        }
+      } else if (!this.sheetInspected && env.attendanceRegister) {
+        target = env.attendanceRegister.position;
+        label = 'Attendance Register';
+      }
+    } else if (this.phase === 'STORAGE_FORK_DISCOVERY' && !this.forkPickedUp && env.resonanceFork) {
+      target = env.resonanceFork.position;
+      label = 'Storage Resonance Fork';
+    } else if (this.phase === 'STAGE1_ECHO_HUNT') {
+      const nextEcho = this.stage1Echoes.find((e) => !e.triggered);
+      if (nextEcho) {
+        target = nextEcho.pos;
+        label = 'Ash Echo';
+      } else if (env.schoolKey203?.visible) {
+        target = env.schoolKey203.position;
+        label = 'Room 102 Key';
+      }
+    } else if (this.phase === 'STAGE2_SEAL_RITUAL') {
+      const nextSeal = this.stage2Seals.find((s) => !s.triggered);
+      if (nextSeal) {
+        target = nextSeal.pos;
+        label = 'Crimson Seal (Room 102)';
+      }
+    }
+
+    if (!target) {
+      this.hud.setWaypoint(0, 0, '', 0, false);
+      return;
+    }
+
+    const cam = this.getCamera();
+    const proj = target.clone().add(new THREE.Vector3(0, 0.35, 0)).project(cam);
+    if (proj.z > 1) {
+      this.hud.setWaypoint(0, 0, '', 0, false);
+      return;
+    }
+    const x = Math.max(80, Math.min(window.innerWidth - 80, (proj.x * 0.5 + 0.5) * window.innerWidth));
+    const y = Math.max(80, Math.min(window.innerHeight - 90, (-proj.y * 0.5 + 0.5) * window.innerHeight));
+    const dist = Math.hypot(target.x - active.position.x, target.z - active.position.z);
+    this.hud.setWaypoint(x, y, label, dist, dist > 1.8);
+  }
+
   private updateContextualPrompt(
     active: { id: string; position: THREE.Vector3 },
     env: LoadedSchoolEnvironment
   ): void {
-    if (this.modals.isOpen() || this.phase === 'GUY_COLLAPSING') {
+    if (this.interactLocked || this.modals.isOpen() || this.phase === 'GUY_COLLAPSING') {
       this.hud.setInteractPrompt(null);
       return;
     }
@@ -618,12 +735,11 @@ export class FirstContactDirector {
     camDir.y = 0;
     camDir.normalize();
 
-    const isLookingNear = (pos: { x: number; z: number }, maxDist: number, minDot = 0.2): boolean => {
+    const isLookingNear = (pos: { x: number; z: number }, maxDist: number, minDot = 0.86): boolean => {
       const dx = pos.x - active.position.x;
       const dz = pos.z - active.position.z;
       const dist = Math.hypot(dx, dz);
-      if (dist > maxDist) return false;
-      if (dist < 1.1) return true;
+      if (dist > maxDist || dist < 0.05) return false;
       const dot = (dx / dist) * camDir.x + (dz / dist) * camDir.z;
       return dot >= minDot;
     };
@@ -660,21 +776,22 @@ export class FirstContactDirector {
       }
     }
 
-    // Closest door in front/near player
+    // Closest door directly aimed at by player reticle
     let bestDoor = null as typeof env.doors[number] | null;
     let bestScore = Infinity;
     for (const d of env.doors) {
       const dist = Math.hypot(d.position.x - active.position.x, d.position.z - active.position.z);
-      if (dist < 2.8 && isLookingNear(d.position, 2.8, 0.15) && dist < bestScore) {
+      if (dist < 2.8 && isLookingNear(d.position, 2.8, 0.82) && dist < bestScore) {
         bestScore = dist;
         bestDoor = d;
       }
     }
     if (bestDoor) {
+      const name = this.doorLabel(bestDoor.id);
       if (bestDoor.locked) {
-        this.hud.setInteractPrompt('E', `${bestDoor.id} (Locked)`);
+        this.hud.setInteractPrompt('E', `${name} (Locked)`);
       } else {
-        this.hud.setInteractPrompt('E', `${bestDoor.isOpen ? 'Close' : 'Open'} ${bestDoor.id}`);
+        this.hud.setInteractPrompt('E', `${bestDoor.isOpen ? 'Close' : 'Open'} ${name}`);
       }
       return;
     }
@@ -687,13 +804,25 @@ export class FirstContactDirector {
     const guy = this.characters.actors?.guy;
     if (!guy) return;
 
-    this.phase = 'GUY_COLLAPSING';
     if (env.flashlight) env.flashlight.visible = false;
     guy.inventory.flashlight = true;
     guy.flashlightEnabled = true;
+    this.characters.setEquippedHandItem(guy, 'flashlight');
+    this.hud.setInventory(guy.inventory);
     this.audio.playFlashlightClick();
     this.characters.playOneShot(guy, 'Interact', 0.65);
 
+    this.hud.setObjective('Explore Room 101 with your Flashlight', 'check the desks and windows');
+    this.hud.setActionHint('WASD MOVE • [C] HAND WHEEL • [L] LIGHT');
+
+    // Give the player time to move around with the flashlight before the collapse hits
+    await this.waitMs(4800);
+    if (token !== this.runToken) return;
+
+    this.phase = 'GUY_COLLAPSING';
+    this.characters.inputLocked = true;
+    this.interactLocked = true;
+    this.audio.playGlassTap();
     this.hud.setObjective('Something is standing outside the glass...', 'the air just dropped ten degrees');
     await this.waitMs(950);
     if (token !== this.runToken) return;
@@ -726,6 +855,8 @@ export class FirstContactDirector {
     if (!actors) return;
 
     this.phase = 'GIRL_WAKE_RADIO';
+    this.characters.inputLocked = true;
+    this.interactLocked = true;
     const guy = actors.guy;
     const girl = actors.girl;
 
@@ -735,6 +866,7 @@ export class FirstContactDirector {
     girl.yaw = -2.52;
     girl.root.rotation.y = girl.yaw;
     girl.flashlightEnabled = true;
+    this.characters.setEquippedHandItem(girl, 'flashlight');
 
     this.characters.activeId = 'girl';
     this.perspectives.apply('girl', girl.flashlightSpot, this.getCamera());
@@ -745,19 +877,15 @@ export class FirstContactDirector {
     this.hud.setComposure(girl.composure);
     this.hud.setInventory(girl.inventory);
     this.hud.setSwitchStatus('girl', 0, false);
-    this.hud.setObjective(
-      'Investigate the music coming from the teacher desk',
-      'nobody tuned this frequency'
-    );
-    this.hud.setActionHint('WASD MOVE • [E] PICK UP RADIO • [ESC] MENU');
+    this.hud.setObjective('Waking up in Room 204...', 'listen carefully');
+    this.hud.setActionHint('WAIT FOR VOICE LINE...');
 
     void this.audio.startRoomDaisyLoop();
+    this.characters.playOneShot(girl, 'WakeUp', 1.85, 1.1, 0);
     await this.fadeBlack(false, 900);
     if (token !== this.runToken) return;
 
-    // Wait for WakeUp animation to finish before GIRL speaks
-    this.characters.playOneShot(girl, 'WakeUp', 1.65, 1.15);
-    await this.waitMs(1700);
+    await this.waitMs(1100);
     if (token !== this.runToken || this.phase !== 'GIRL_WAKE_RADIO') return;
 
     await this.audio.playVoice(
@@ -767,7 +895,7 @@ export class FirstContactDirector {
     );
     if (token !== this.runToken || this.phase !== 'GIRL_WAKE_RADIO') return;
 
-    await this.waitMs(1350);
+    await this.waitMs(950);
     if (token !== this.runToken || this.phase !== 'GIRL_WAKE_RADIO') return;
 
     await this.audio.playVoice(
@@ -775,6 +903,15 @@ export class FirstContactDirector {
       'GIRL',
       "Are you serious right now... Who plays a dusty music box loop in an empty classroom?"
     );
+    if (token !== this.runToken || this.phase !== 'GIRL_WAKE_RADIO') return;
+
+    this.characters.inputLocked = false;
+    this.interactLocked = false;
+    this.hud.setObjective(
+      'Investigate the music coming from the teacher desk',
+      'aim at the radio and press [E]'
+    );
+    this.hud.setActionHint('WASD MOVE • AIM + [E] PICK UP RADIO • [C] HAND WHEEL');
   }
 
   private async playHallwayReunion(env: LoadedSchoolEnvironment): Promise<void> {
@@ -783,73 +920,114 @@ export class FirstContactDirector {
     if (!actors) return;
 
     this.phase = 'HALLWAY_REUNION';
+    this.tabSwitchUnlocked = false;
+    this.characters.inputLocked = true;
+    this.interactLocked = true;
+    this.companion.frozen = true;
+    this.hud.setSwitchStatus('guy', 0, false);
+    this.hud.setCinematicBars(true);
+
+    // Stage GUY & GIRL facing each other in Hallway_Lobby for the Live 3D Cinematic
+    actors.guy.position.set(-0.35, 0, 2.35);
     actors.girl.root.visible = true;
     actors.girl.flashlightEnabled = true;
-    actors.girl.position.set(-1.6, 0, 4.3);
-    actors.girl.yaw = Math.atan2(-(actors.guy.position.x + 1.6), -(actors.guy.position.z - 4.3));
-    this.companion.resetLook();
-    this.companion.notifyDialogueBeat(0.35);
+    actors.girl.position.set(0.45, 0, 0.85);
+    actors.guy.yaw = Math.atan2(-(actors.girl.position.x - actors.guy.position.x), -(actors.girl.position.z - actors.guy.position.z));
+    actors.girl.yaw = Math.atan2(-(actors.guy.position.x - actors.girl.position.x), -(actors.guy.position.z - actors.girl.position.z));
+    actors.guy.root.rotation.y = actors.guy.yaw;
+    actors.girl.root.rotation.y = actors.girl.yaw;
+    this.characters.playClip(actors.guy, 'Idle', true);
+    this.characters.playClip(actors.girl, 'Idle', true);
 
+    const setCamShot = (shot: 'two' | 'guy' | 'girl') => {
+      if (shot === 'two') {
+        this.characters.cameraOverride = {
+          pos: new THREE.Vector3(-2.1, 1.55, 1.65),
+          lookAt: new THREE.Vector3(0.05, 1.38, 1.6),
+        };
+      } else if (shot === 'girl') {
+        this.characters.cameraOverride = {
+          pos: new THREE.Vector3(-0.95, 1.52, 2.95),
+          lookAt: new THREE.Vector3(0.45, 1.44, 0.85),
+        };
+      } else {
+        this.characters.cameraOverride = {
+          pos: new THREE.Vector3(1.15, 1.52, 0.25),
+          lookAt: new THREE.Vector3(-0.35, 1.44, 2.35),
+        };
+      }
+    };
+
+    setCamShot('two');
     this.hud.setObjective(
-      'Hold steady — Confront the stranger in Hallway_Lobby',
+      'Hallway Reunion — Confront the stranger in Hallway_Lobby',
       'she will not drop the flashlight'
     );
+    this.hud.setActionHint('CINEMATIC — [TAB] LOCKED');
 
-    const lines: Array<{ url: string; who: 'GUY' | 'GIRL' | 'ANTAGONIST'; text: string; pauseAfterMs: number }> = [
+    const lines: Array<{ url: string; who: 'GUY' | 'GIRL'; shot: 'two' | 'guy' | 'girl'; text: string; pauseAfterMs: number }> = [
       {
         url: '/assets/audio/voices/girl_05_reunion_halt.wav',
         who: 'GIRL',
+        shot: 'girl',
         text: "Don't take another step. Keep both hands out where I can see them.",
-        pauseAfterMs: 850,
+        pauseAfterMs: 750,
       },
       {
         url: '/assets/audio/voices/guy_07_reunion_intro.wav',
         who: 'GUY',
+        shot: 'guy',
         text: "Whoa—hey, easy! I'm not armed, I barely even have a working ballpen! I just woke up locked in 101. Did everyone disappear on your side too?",
-        pauseAfterMs: 900,
+        pauseAfterMs: 850,
       },
       {
         url: '/assets/audio/voices/girl_06_reunion_blocked.wav',
         who: 'GIRL',
+        shot: 'girl',
         text: "Hallway's barricaded with stacked benches. Every exit's jammed. And this dead radio started singing at me on its own. So unless you know who blocked the stairs, stay back.",
-        pauseAfterMs: 950,
+        pauseAfterMs: 850,
       },
       {
         url: '/assets/audio/voices/guy_08_reunion_together.wav',
         who: 'GUY',
+        shot: 'two',
         text: "Okay, look—two terrified strangers with cheap flashlights beats one terrified guy talking to walls, right? Clearly something messed up is going on, so... you and me, stick together, find the main gate?",
-        pauseAfterMs: 900,
+        pauseAfterMs: 850,
       },
       {
         url: '/assets/audio/voices/girl_07_reunion_guarded.wav',
         who: 'GIRL',
+        shot: 'girl',
         text: "Stop grinning through your teeth. I don't know you, I don't trust strangers in pitch-black corridors, and I'm definitely not babysitting someone who cracks jokes when he's scared.",
-        pauseAfterMs: 850,
+        pauseAfterMs: 800,
       },
       {
         url: '/assets/audio/voices/guy_09_reunion_plea.wav',
         who: 'GUY',
+        shot: 'guy',
         text: "Hey—look, I'm not trying to be funny! Something in 101 dropped me flat on the floor. You actually walk off and leave someone alone down here, you don't even know if I'll wake up next time—",
-        pauseAfterMs: 1000,
+        pauseAfterMs: 900,
       },
       {
         url: '/assets/audio/voices/girl_08_reunion_alone.wav',
         who: 'GIRL',
+        shot: 'two',
         text: "Everyone looks out for themselves here. Catch up or stay behind.",
-        pauseAfterMs: 950,
+        pauseAfterMs: 850,
       },
     ];
 
     for (const line of lines) {
       if (token !== this.runToken) return;
-      this.companion.notifyDialogueBeat(0.35);
+      setCamShot(line.shot);
       await this.audio.playVoice(line.url, line.who, line.text);
       if (token !== this.runToken) return;
       await this.waitMs(line.pauseAfterMs);
     }
     if (token !== this.runToken) return;
 
-    // TURNING POINT: Heavy dread silence, then Locker slams violently behind GUY -> Radio Ambush!
+    // TURNING POINT: Heavy dread silence, then Locker slams violently behind GUY -> UNKNOWN Radio Ambush!
+    setCamShot('two');
     await this.waitMs(650);
     if (token !== this.runToken) return;
     env.lockers[0]?.slam();
@@ -863,14 +1041,15 @@ export class FirstContactDirector {
 
     await this.audio.playVoice(
       '/assets/audio/radio_reunion_tx.wav',
-      'ANTAGONIST',
+      'UNKNOWN',
       "Look how loud he begs... just to keep someone standing beside him. ...And how fast you freeze the air so nobody gets close enough to leave. ...Keep pulling apart. Empty corridors love stray voices."
     );
     if (token !== this.runToken) return;
 
-    await this.waitMs(1200);
+    await this.waitMs(1000);
     if (token !== this.runToken) return;
 
+    setCamShot('girl');
     await this.audio.playVoice(
       '/assets/audio/voices/girl_09_reunion_truce.wav',
       'GIRL',
@@ -878,15 +1057,25 @@ export class FirstContactDirector {
     );
     if (token !== this.runToken) return;
 
-    await this.waitMs(800);
+    await this.waitMs(700);
     if (token !== this.runToken) return;
 
+    setCamShot('guy');
     await this.audio.playVoice(
       '/assets/audio/voices/guy_10_reunion_deal.wav',
       'GUY',
       "Wait—really? Yes, okay! Silent mode, totally zip-lipped—right inside your light."
     );
     if (token !== this.runToken) return;
+
+    // End 3D Cinematic & Unlock [TAB] Co-Op
+    this.characters.cameraOverride = null;
+    this.characters.inputLocked = false;
+    this.interactLocked = false;
+    this.companion.frozen = false;
+    this.tabSwitchUnlocked = true;
+    this.hud.setCinematicBars(false);
+    this.hud.setSwitchStatus('guy', 0, true);
 
     // Scene 3: Sound Lure inside AV_Records! Share radio across inventory cleanly.
     actors.guy.inventory.radio = true;
@@ -897,10 +1086,10 @@ export class FirstContactDirector {
     this.phase = 'COOP_RECORDS_CLUE';
     this.hud.setInventory(actors.guy.inventory);
     this.hud.setObjective(
-      'Investigate the strange sound coming from AV & Records (West Hall)',
-      'a tape reel scraped behind Door_South3'
+      'Open AV & Records Door (West Hall) and investigate the tape sound',
+      'a tape reel scraped behind AV & Records Door'
     );
-    this.hud.setActionHint('[TAB] SWITCH PERSPECTIVE • [E] DOOR / INSPECT • [T] RADIO DIAL');
+    this.hud.setActionHint('[TAB] SWITCH • [E] DOOR / INSPECT • [T] RADIO DIAL • [C] HAND WHEEL');
 
     await this.waitMs(1100);
     if (token !== this.runToken) return;

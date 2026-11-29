@@ -99,27 +99,27 @@ export class PostFX {
     this.fearStress = Math.max(0, Math.min(1, stress));
     const pulse = this.fearStress > 0.05 ? Math.sin(elapsedSec * 5.2) * 0.5 + 0.5 : 0;
 
-    // Combine ongoing stress with violent Antagonist tremor / instantaneous scare jolt
-    const terror = Math.max(this.antagonistBlend * 0.82, this.joltTrauma);
-    const baseVig = opts?.paranoiaTint ? 0.70 : 0.63;
+    // Combine ongoing stress with violent UNKNOWN tremor / instantaneous scare jolt
+    const terror = Math.max(this.antagonistBlend * 0.96, this.joltTrauma);
+    const baseVig = opts?.paranoiaTint ? 0.72 : 0.63;
     this.vignette.darkness = Math.min(
-      0.96,
-      baseVig + this.fearStress * 0.24 + pulse * this.fearStress * 0.05 + terror * 0.14
+      0.98,
+      baseVig + this.fearStress * 0.24 + pulse * this.fearStress * 0.05 + terror * 0.20
     );
 
     const glitchSpike =
-      terror > 0.2 && Math.sin(elapsedSec * 41.3) * Math.sin(elapsedSec * 17.9) > 0.68 ? 0.0055 : 0;
+      terror > 0.2 && Math.sin(elapsedSec * 41.3) * Math.sin(elapsedSec * 17.9) > 0.56 ? 0.0085 : 0;
     const chromaShift =
-      this.fearStress * 0.002 + pulse * this.fearStress * 0.0012 + terror * 0.0038 + glitchSpike;
-    this.chroma.offset.set(chromaShift, chromaShift * 0.65);
+      this.fearStress * 0.002 + pulse * this.fearStress * 0.0012 + terror * 0.0055 + glitchSpike;
+    this.chroma.offset.set(chromaShift, chromaShift * 0.7);
 
     if (this.filmGrainEnabled) {
-      this.noise.blendMode.opacity.value = 0.038 + terror * 0.11;
+      this.noise.blendMode.opacity.value = 0.038 + terror * 0.14;
     }
 
-    // Apply physical screen shake tremor when Antagonist speaks or during shock jolts
+    // Apply physical screen shake tremor when UNKNOWN speaks or during shock jolts
     if (opts?.camera && terror > 0.02) {
-      const shakeAmp = (this.joltTrauma * this.joltTrauma * 0.065) + (this.antagonistBlend * 0.022);
+      const shakeAmp = (this.joltTrauma * this.joltTrauma * 0.065) + (this.antagonistBlend * 0.032);
       const sx = (Math.sin(elapsedSec * 53.1) + Math.sin(elapsedSec * 31.7) * 0.5) * shakeAmp;
       const sy = (Math.cos(elapsedSec * 47.9) + Math.cos(elapsedSec * 27.3) * 0.5) * shakeAmp;
       opts.camera.position.x += sx;

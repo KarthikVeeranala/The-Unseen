@@ -70,7 +70,7 @@ export class SceneLoader {
 
     root.updateMatrixWorld(true);
 
-    // 2. Register walls & solid obstacles into AABB CollisionWorld
+    // 2. Register walls & solid obstacles into AABB CollisionWorld (leaf meshes only for furniture so rooms stay walkable)
     const wallKeywords = ['Walls', 'Barricades', 'Upper_Door_Chair_Barricade'];
     const obstacleKeywords = [
       'Student_Seating',
@@ -91,18 +91,19 @@ export class SceneLoader {
       if (wallKeywords.some((k) => name.startsWith(k) || name === k)) {
         collision.addWallMesh(obj);
       }
+      const isMesh = (obj as THREE.Mesh).isMesh;
       const isStaticGroup =
         (name.startsWith('Wall_') && !name.includes('Wall_Doorway')) ||
         name.startsWith('Lower_Bypass') ||
         name.startsWith('Upper_Bypass') ||
-        obstacleKeywords.some((k) => name.startsWith(k));
+        (isMesh && obstacleKeywords.some((k) => name.startsWith(k) || (obj.parent?.name ?? '').startsWith(k)));
 
       if (isStaticGroup) {
         const box = new THREE.Box3().setFromObject(obj);
         if (!box.isEmpty()) {
           const size = new THREE.Vector3();
           box.getSize(size);
-          if (size.x < 10 && size.z < 10) {
+          if (size.x < 4.5 && size.z < 4.5) {
             collision.addCollider({
               id: `env_${name}`,
               minX: box.min.x,

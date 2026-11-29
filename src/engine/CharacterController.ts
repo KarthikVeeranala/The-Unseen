@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CollisionWorld } from './Collision';
 import { CharacterId } from '../types/game';
 
+export type HandItemId = 'none' | 'flashlight' | 'radio' | 'fork' | 'bindingPaper';
+
 export interface InventoryState {
   flashlight: boolean;
   radio: boolean;
@@ -28,6 +30,8 @@ export interface ActorRig {
   flashlightSpot: THREE.SpotLight;
   flashlightEnabled: boolean;
   inventory: InventoryState;
+  equippedHandItem: HandItemId;
+  handProps: Partial<Record<HandItemId, THREE.Object3D>>;
 }
 
 const CHARACTER_CONFIG: Record<
@@ -61,6 +65,8 @@ export class CharacterController {
   private dodgeCooldown = 0;
   private dodgeVelocity = new THREE.Vector3();
   private dodgeActiveTimer = 0;
+  public cameraOverride: { pos: THREE.Vector3; lookAt: THREE.Vector3 } | null = null;
+  public inputLocked = false;
 
   public async loadBoth(scene: THREE.Scene): Promise<Record<CharacterId, ActorRig>> {
     const [guy, girl] = await Promise.all([
@@ -170,7 +176,28 @@ export class CharacterController {
         key203: false,
         bindingPaper: false,
       },
+      equippedHandItem: 'none',
+      handProps: {},
     };
+  }
+
+  public registerHandProp(actor: ActorRig, item: HandItemId, prop: THREE.Object3D): void {
+    if (!actor.rightHandBone) return;
+    prop.visible = actor.equippedHandItem === item;
+    actor.rightHandBone.add(prop);
+    actor.handProps[item] = prop;
+  }
+
+  public setEquippedHandItem(actor: ActorRig, item: HandItemId): void {
+    actor.equippedHandItem = item;
+    for (const [key, obj] of Object.entries(actor.handProps)) {
+      if (obj) obj.visible = key === item;
+    }
+    if (item === 'flashlight' && actor.inventory.flashlight) {
+      actor.flashlightEnabled = true;
+    } else if (item === 'none') {
+      actor.flashlightEnabled = false;
+    }
   }
 
   private findBone(root: THREE.Object3D, names: string[]): THREE.Object3D | null {
@@ -240,15 +267,27 @@ export class CharacterController {
     return true;
   }
 
-  public playOneShot(actor: ActorRig, clipName: string, lockSec?: number, timeScale = 1.1): void {
+  public playOneShot(
+    actor: ActorRig,
+    clipName: string,
+    lockSec?: number,
+    timeScale = 1.1,
+    fadeSec = 0.18
+  ): void {
     const act = actor.actions.get(clipName) ?? actor.actions.get('Interact');
     if (!act) return;
     const duration = lockSec ?? Math.max(0.35, Math.min(2.2, act.getClip().duration));
     actor.oneShotTimer = duration;
-    this.playClip(actor, act.getClip().name, false, timeScale);
+    this.playClip(actor, act.getClip().name, false, timeScale, fadeSec);
   }
 
-  public playClip(actor: ActorRig, clipName: string, loop: boolean, timeScale = 1.0): void {
+  public playClip(
+    actor: ActorRig,
+    clipName: string,
+    loop: boolean,
+    timeScale = 1.0,
+    fadeSec = 0.18
+  ): void {
     const resolved = actor.actions.has(clipName)
       ? clipName
       : actor.actions.has('Idle')
@@ -262,14 +301,22 @@ export class CharacterController {
 
     nextAct.reset();
     nextAct.enabled = true;
+    nextAct.setEffectiveWeight(1);
     nextAct.timeScale = timeScale;
     nextAct.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
     nextAct.clampWhenFinished = !loop;
 
     if (prevAct && prevAct !== nextAct) {
-      prevAct.crossFadeTo(nextAct, 0.18, true);
+      if (fadeSec <= 0.001) {
+        prevAct.stop();
+      } else {
+        prevAct.crossFadeTo(nextAct, fadeSec, true);
+      }
     }
     nextAct.play();
+    if (fadeSec <= 0.001) {
+      actor.mixer.update(0.001);
+    }
     actor.activeClip = resolved;
   }
 
@@ -298,7 +345,7 @@ export class CharacterController {
         active.position.z + this.dodgeVelocity.z * dt,
         0.34
       );
-    } else if (active.oneShotTimer <= 0) {
+    } else if (active.oneShotTimer <= 0 && !this.inputLocked) {
       const move = this.computeMoveVector(keys, cameraYaw);
       const isSprinting = keys.has('ShiftLeft') || keys.has('ShiftRight');
       const isBackpedaling = keys.has('KeyS') && !keys.has('KeyW');
@@ -323,8 +370,10 @@ export class CharacterController {
       }
     }
 
-    // Align character body smoothly with camera aim yaw
-    active.yaw = cameraYaw;
+    // Align character body smoothly with camera aim yaw (unless inputLocked / cinematic)
+    if (!this.inputLocked) {
+      active.yaw = cameraYaw;
+    }
     active.root.rotation.y = active.yaw;
 
     // Aim attached flashlight pitch along camera view
@@ -372,6 +421,13 @@ export class CharacterController {
     camera: THREE.PerspectiveCamera,
     collision: CollisionWorld
   ): void {
+    if (this.cameraOverride) {
+      const alpha = 1 - Math.exp(-5.5 * dt);
+      this.currentCamPos.lerp(this.cameraOverride.pos, alpha);
+      this.currentLookAt.lerp(this.cameraOverride.lookAt, alpha);
+      this.applyLevelLook(camera, this.currentCamPos, this.currentLookAt);
+      return;
+    }
     const { pivot, idealCam, lookTarget } = this.computeOtsVectors(active.position, yaw, pitch);
     const clippedCam = collision.clipCamera(pivot, idealCam);
 

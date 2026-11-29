@@ -32,6 +32,8 @@ export class PerspectiveLayers {
   private crtTex: THREE.CanvasTexture | null = null;
   private currentId: CharacterId = 'guy';
   private transPerspective = false;
+  private wallSnappables: Array<{ mesh: THREE.Mesh; dir: THREE.Vector3 }> = [];
+  private ashDustPoints: THREE.Points | null = null;
 
   public constructor(private scene: THREE.Scene) {
     this.guyGroup.name = 'Perspective_Layer1_GUY_Abandonment';
@@ -49,25 +51,47 @@ export class PerspectiveLayers {
     this.addAshPresence(new THREE.Vector3(-0.65, 0, 1.8), 0.35, 0.22); // Facing corridor corner
     this.addAshPresence(new THREE.Vector3(-10.1, 0, 0.9), -1.4, 0.26); // Clerk hunched over AV_Records desk
 
-    // Pale weathered chalk pleas (NOT neon sci-fi) on dark chalkboard/plaster & AV table
+    // Pale weathered chalk pleas snapped to real walls
     this.addWallInscription(
       this.guyGroup,
       "DID EVERYONE LEAVE?",
-      new THREE.Vector3(1.93, 1.48, 3.6),
+      new THREE.Vector3(3.9, 1.48, 3.6),
       -Math.PI / 2,
-      'rgba(182, 180, 174, 0.42)',
+      'rgba(195, 192, 184, 0.56)',
       1.6,
-      0.42
+      0.42,
+      new THREE.Vector3(1, 0, 0)
     );
     this.addWallInscription(
       this.guyGroup,
       "DON'T LEAVE ME IN HERE",
-      new THREE.Vector3(-1.93, 1.52, -0.8),
+      new THREE.Vector3(-3.9, 1.52, -0.8),
       Math.PI / 2,
-      'rgba(182, 180, 174, 0.38)',
+      'rgba(195, 192, 184, 0.52)',
       1.8,
-      0.42
+      0.42,
+      new THREE.Vector3(-1, 0, 0)
     );
+
+    // Dense drifting ash motes in GUY's perspective (high contrast against pale fog)
+    const ashCount = 260;
+    const ashPositions = new Float32Array(ashCount * 3);
+    for (let i = 0; i < ashCount; i++) {
+      ashPositions[i * 3] = (Math.random() - 0.5) * 26;
+      ashPositions[i * 3 + 1] = 0.15 + Math.random() * 2.7;
+      ashPositions[i * 3 + 2] = (Math.random() - 0.5) * 26;
+    }
+    const ashGeo = new THREE.BufferGeometry();
+    ashGeo.setAttribute('position', new THREE.BufferAttribute(ashPositions, 3));
+    const ashMat = new THREE.PointsMaterial({
+      color: 0xc8c5bc,
+      size: 0.048,
+      transparent: true,
+      opacity: 0.58,
+      depthWrite: false,
+    });
+    this.ashDustPoints = new THREE.Points(ashGeo, ashMat);
+    this.guyGroup.add(this.ashDustPoints);
 
     // Ash-dust footprints leading away down the empty corridor
     const footMat = new THREE.MeshBasicMaterial({
@@ -87,9 +111,8 @@ export class PerspectiveLayers {
     // ================= LAYER 2: GIRL (Paranoia, Claustrophobia, Unseen Watchers) =================
     const crackTex = this.makeDarkFractureTexture();
     const wallCracks = [
-      { x: -1.94, y: 1.45, z: 0.4, ry: Math.PI / 2, w: 2.4, h: 2.4 },
-      { x: 1.94, y: 1.42, z: -2.2, ry: -Math.PI / 2, w: 2.3, h: 2.3 },
-      { x: -7.2, y: 1.48, z: -3.78, ry: 0, w: 2.1, h: 2.1 },
+      { x: -3.9, y: 1.45, z: 0.4, ry: Math.PI / 2, w: 2.2, h: 2.2, dir: new THREE.Vector3(-1, 0, 0) },
+      { x: 3.9, y: 1.42, z: -2.2, ry: -Math.PI / 2, w: 2.1, h: 2.1, dir: new THREE.Vector3(1, 0, 0) },
     ];
     for (const wc of wallCracks) {
       const m = new THREE.Mesh(
@@ -99,26 +122,29 @@ export class PerspectiveLayers {
       m.position.set(wc.x, wc.y, wc.z);
       m.rotation.y = wc.ry;
       this.girlGroup.add(m);
+      this.wallSnappables.push({ mesh: m, dir: wc.dir });
     }
 
-    // Dried dark rust/soot scratched paranoia warnings
+    // Dried dark rust/soot scratched paranoia warnings snapped flush to walls
     this.addWallInscription(
       this.girlGroup,
       "HE'S STANDING BEHIND YOU",
-      new THREE.Vector3(1.93, 1.56, 1.8),
+      new THREE.Vector3(3.9, 1.56, 1.8),
       -Math.PI / 2,
-      'rgba(105, 16, 20, 0.85)',
+      'rgba(135, 20, 26, 0.9)',
       1.7,
-      0.44
+      0.44,
+      new THREE.Vector3(1, 0, 0)
     );
     this.addWallInscription(
       this.girlGroup,
       "DON'T TRUST ANYONE",
-      new THREE.Vector3(-1.93, 1.55, 6.8),
+      new THREE.Vector3(-3.9, 1.55, 6.8),
       Math.PI / 2,
-      'rgba(105, 16, 20, 0.85)',
+      'rgba(135, 20, 26, 0.9)',
       1.6,
-      0.44
+      0.44,
+      new THREE.Vector3(-1, 0, 0)
     );
 
     // "87.3 MHz" carved darkly into AV_Records Archive_Worktable top
@@ -185,6 +211,12 @@ export class PerspectiveLayers {
     head.position.y = 1.63;
     g.add(head);
 
+    // Outstretched pointing arm toward GUY
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.62, 6), matBody);
+    arm.rotation.x = Math.PI * 0.48;
+    arm.position.set(0.18, 1.28, 0.34);
+    g.add(arm);
+
     const haze = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.18, 0.96, 6), matHaze);
     haze.position.y = 1.02;
     g.add(haze);
@@ -205,7 +237,8 @@ export class PerspectiveLayers {
     ry: number,
     color: string,
     w: number,
-    h: number
+    h: number,
+    snapDir?: THREE.Vector3
   ): void {
     const tex = this.makeInscriptionTexture(text, color);
     const m = new THREE.Mesh(
@@ -215,6 +248,29 @@ export class PerspectiveLayers {
     m.position.copy(pos);
     m.rotation.y = ry;
     parent.add(m);
+    if (snapDir) {
+      this.wallSnappables.push({ mesh: m, dir: snapDir });
+    }
+  }
+
+  public snapWallItems(schoolRoot: THREE.Group): void {
+    const wallMeshes: THREE.Object3D[] = [];
+    schoolRoot.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh && (o.name.includes('Wall') || (o.parent?.name ?? '').includes('Wall'))) {
+        wallMeshes.push(o);
+      }
+    });
+    if (wallMeshes.length === 0) return;
+
+    const ray = new THREE.Raycaster();
+    for (const item of this.wallSnappables) {
+      const origin = new THREE.Vector3(0, item.mesh.position.y, item.mesh.position.z);
+      ray.set(origin, item.dir);
+      const hits = ray.intersectObjects(wallMeshes, true);
+      if (hits.length > 0 && hits[0].distance < 7.0) {
+        item.mesh.position.copy(hits[0].point).addScaledVector(item.dir, -0.02);
+      }
+    }
   }
 
   private addDoorwayWatcher(pos: THREE.Vector3): void {
@@ -232,6 +288,14 @@ export class PerspectiveLayers {
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 8, 8), shadowMat);
     head.position.y = 1.72;
     g.add(head);
+
+    // Crimson eyes staring directly at GIRL
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xe11d2e });
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), eyeMat);
+    eyeL.position.set(-0.042, 1.73, 0.118);
+    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), eyeMat);
+    eyeR.position.set(0.042, 1.73, 0.118);
+    g.add(eyeL, eyeR);
 
     this.girlGroup.add(g);
     this.watchers.push({ mesh: g, origin: pos.clone(), dismissedUntil: 0 });
@@ -343,18 +407,23 @@ export class PerspectiveLayers {
   }
 
   public update(elapsed: number, activePos: THREE.Vector3, camForward?: THREE.Vector3): void {
-    if (this.currentId === 'guy') {
-      // Abandonment hallucinations fade into empty space as you draw near or look directly
+    if (this.currentId === 'guy' || this.transPerspective) {
+      // Pointing ash-souls orient toward GUY and fade into empty air when approached
       for (const a of this.ashPresences) {
         const dist = activePos.distanceTo(a.origin);
-        const fade = Math.max(0, Math.min(1, (dist - 2.3) / 2.2));
+        const fade = Math.max(0, Math.min(1, (dist - 2.1) / 2.2));
         a.group.visible = fade > 0.03;
-        a.group.position.y = Math.sin(elapsed * 1.4) * 0.015;
+        a.group.position.y = Math.sin(elapsed * 1.4) * 0.018;
+        a.group.lookAt(activePos.x, 0, activePos.z);
         a.mats.forEach((m, idx) => {
           m.opacity = a.baseOpacities[idx] * fade;
         });
       }
-    } else {
+      if (this.ashDustPoints) {
+        this.ashDustPoints.position.y = Math.sin(elapsed * 0.35) * 0.14;
+      }
+    }
+    if (this.currentId === 'girl' || this.transPerspective) {
       // Animate dirty CRT static snow + brief dark subliminal blink
       if (this.crtCtx && this.crtTex) {
         const w = 64;

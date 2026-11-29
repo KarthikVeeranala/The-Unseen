@@ -291,6 +291,28 @@ export class AudioManager {
     void this.playSfx(url, 0.36, 0.94 + Math.random() * 0.12);
   }
 
+  /** Three sharp eerie taps on corridor glass when lines mention someone outside the glass. */
+  public playGlassTap(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    [0, 220, 480].forEach((delay, idx) => {
+      window.setTimeout(() => {
+        if (!this.ctx || !this.sfxGain) return;
+        const osc = this.ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(1480 - idx * 90, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(420, this.ctx.currentTime + 0.055);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.001, this.ctx.currentTime);
+        g.gain.linearRampToValueAtTime(0.28, this.ctx.currentTime + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.075);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.085);
+      }, delay);
+    });
+  }
+
   public playFootstep(sprinting: boolean): void {
     const bank = this.stepToggle ? FOOTSTEP_LEFT : FOOTSTEP_RIGHT;
     this.stepToggle = !this.stepToggle;
@@ -515,24 +537,27 @@ export class AudioManager {
 
   public async playVoice(
     url: string,
-    speaker: 'GUY' | 'GIRL' | 'ANTAGONIST' | 'ECHO',
+    speaker: 'GUY' | 'GIRL' | 'ANTAGONIST' | 'UNKNOWN' | 'ECHO',
     subtitle: string,
     fallbackDurationMs = 4500
   ): Promise<void> {
     this.skipActiveVoice();
 
-    if (speaker === 'ANTAGONIST') {
+    const isUnknown = speaker === 'ANTAGONIST' || speaker === 'UNKNOWN';
+    const displaySpeaker = isUnknown ? 'UNKNOWN' : speaker;
+
+    if (isUnknown) {
       this.antagonistSpeaking = true;
     }
 
     if (this.settings.get().subtitles) {
-      this.hud.showSubtitle(speaker, subtitle, true);
+      this.hud.showSubtitle(displaySpeaker, subtitle, true);
     }
 
     const buf = await this.loadBuffer(url);
     return new Promise<void>((resolve) => {
       const finish = () => {
-        if (speaker === 'ANTAGONIST') {
+        if (isUnknown) {
           this.antagonistSpeaking = false;
         }
         if (this.activeVoiceTimer !== null) {
@@ -560,13 +585,20 @@ export class AudioManager {
         const src = this.ctx.createBufferSource();
         src.buffer = buf;
 
-        if (speaker === 'ANTAGONIST') {
+        if (isUnknown) {
           const bp = this.ctx.createBiquadFilter();
           bp.type = 'bandpass';
-          bp.frequency.value = 1150;
-          bp.Q.value = 1.6;
+          bp.frequency.value = 1280;
+          bp.Q.value = 0.82;
+          const unknownBoost = this.ctx.createGain();
+          unknownBoost.gain.value = 1.95;
+          const dryGain = this.ctx.createGain();
+          dryGain.gain.value = 0.85;
           src.connect(bp);
-          bp.connect(this.voiceGain);
+          bp.connect(unknownBoost);
+          unknownBoost.connect(this.voiceGain);
+          src.connect(dryGain);
+          dryGain.connect(this.voiceGain);
 
           // Oppressive sub-bass dread rumble whenever THE UNMARKED speaks
           if (this.sfxGain) {

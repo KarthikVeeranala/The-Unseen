@@ -14,6 +14,7 @@ import { RadioSystem } from './systems/RadioSystem';
 import { SettingsStore } from './systems/SettingsStore';
 import { MenuController } from './ui/MenuController';
 import { PsycheHud } from './ui/PsycheHud';
+import { RadialWheel } from './ui/RadialWheel';
 import { StoryModals } from './ui/StoryModals';
 
 class GameMain {
@@ -32,6 +33,7 @@ class GameMain {
   private psycheHud: PsycheHud;
   private audio: AudioManager;
   private storyModals: StoryModals;
+  private radialWheel: RadialWheel;
   private radio = new RadioSystem();
   private director: FirstContactDirector;
   private menu: MenuController;
@@ -70,6 +72,7 @@ class GameMain {
     this.psycheHud = new PsycheHud(hudRoot);
     this.audio = new AudioManager(this.settings, this.psycheHud);
     this.storyModals = new StoryModals(document.body, this.audio);
+    this.radialWheel = new RadialWheel(document.body);
 
     this.director = new FirstContactDirector(
       this.scene,
@@ -159,11 +162,16 @@ class GameMain {
 
       if (schoolRes.status === 'fulfilled') {
         this.env = schoolRes.value;
+        this.perspectives.snapWallItems(this.env.root);
       } else {
         console.error('School load error:', schoolRes.reason);
       }
       if (charsRes.status === 'rejected') {
         console.error('Character load error:', charsRes.reason);
+      }
+
+      if (this.env && this.characters.actors) {
+        this.attachHandPropsToActors();
       }
 
       this.characters.setVisible(false);
@@ -264,6 +272,11 @@ class GameMain {
       } else if (e.code === 'Space') {
         e.preventDefault();
         this.characters.triggerDodge(this.keys, this.yaw);
+      } else if (e.code === 'KeyC' && !e.repeat) {
+        const active = this.characters.getActive();
+        if (active && !this.characters.inputLocked && !this.radialWheel.isOpen()) {
+          this.radialWheel.open(active.inventory, active.equippedHandItem);
+        }
       } else if (e.code === 'KeyF') {
         if (this.director.fork.unlocked) {
           void this.director.onForkStrike();
@@ -279,6 +292,14 @@ class GameMain {
 
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
+      if (e.code === 'KeyC' && this.radialWheel.isOpen()) {
+        const chosen = this.radialWheel.closeAndConfirm();
+        const active = this.characters.getActive();
+        if (active) {
+          this.characters.setEquippedHandItem(active, chosen);
+          this.audio.playFlashlightClick();
+        }
+      }
     });
 
     canvas.addEventListener('click', () => {
@@ -380,7 +401,10 @@ class GameMain {
       }
 
       if (!this.menu.isModalOpen() && !this.storyModals.isOpen()) {
-        const freezeControl = this.director.phase === 'GUY_COLLAPSING';
+        const freezeControl =
+          this.director.phase === 'GUY_COLLAPSING' ||
+          this.characters.inputLocked ||
+          this.radialWheel.isOpen();
         const moveKeys = freezeControl ? new Set<string>() : this.keys;
         this.characters.updateActive(dt, moveKeys, this.yaw, this.pitch, this.camera, this.collision);
 
@@ -422,6 +446,47 @@ class GameMain {
 
     this.postFx.render(dt);
   };
+
+  private attachHandPropsToActors(): void {
+    const actors = this.characters.actors;
+    const env = this.env;
+    if (!actors || !env) return;
+
+    const texLoader = new THREE.TextureLoader();
+    const paperTex = texLoader.load('/assets/textures/binding_paper.png');
+    paperTex.colorSpace = THREE.SRGBColorSpace;
+
+    for (const actor of [actors.guy, actors.girl]) {
+      if (env.flashlight) {
+        const fl = env.flashlight.clone(true);
+        fl.position.set(0.02, 0.04, 0.03);
+        fl.rotation.set(Math.PI * 0.5, 0, 0);
+        fl.scale.setScalar(0.85);
+        this.characters.registerHandProp(actor, 'flashlight', fl);
+      }
+      if (env.resonanceFork) {
+        const fk = env.resonanceFork.clone(true);
+        fk.position.set(0.02, 0.08, 0.03);
+        fk.rotation.set(0.2, 0, 0);
+        fk.scale.setScalar(0.8);
+        this.characters.registerHandProp(actor, 'fork', fk);
+      }
+      const radioMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.11, 0.16, 0.05),
+        new THREE.MeshStandardMaterial({ color: 0x22201d, roughness: 0.75 })
+      );
+      radioMesh.position.set(0.02, 0.05, 0.04);
+      this.characters.registerHandProp(actor, 'radio', radioMesh);
+
+      const paperMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.16, 0.22),
+        new THREE.MeshBasicMaterial({ map: paperTex, side: THREE.DoubleSide })
+      );
+      paperMesh.position.set(0.02, 0.06, 0.05);
+      paperMesh.rotation.set(-0.35, 0, 0.1);
+      this.characters.registerHandProp(actor, 'bindingPaper', paperMesh);
+    }
+  }
 }
 
 new GameMain();
