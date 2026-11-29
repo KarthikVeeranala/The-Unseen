@@ -17,6 +17,10 @@ export class PsycheHud {
   private subWrapEl: HTMLElement;
   private subSpeakerEl: HTMLElement;
   private subTextEl: HTMLElement;
+  private reticleDotEl: HTMLElement;
+  private interactPromptEl: HTMLElement;
+  private interactKeyEl: HTMLElement;
+  private interactLabelEl: HTMLElement;
   private strikeAnnotation: RoughAnnotationHandle | null = null;
   private currentStress = 0;
 
@@ -31,6 +35,14 @@ export class PsycheHud {
           <div class="psyche-whisper" id="hud-whisper"></div>
         </div>
         <div class="psyche-hint" id="hud-action-hint">WASD MOVE • SHIFT RUN • SPACE DODGE • TAB SWITCH • [E] DOOR • [L] LOCKER</div>
+      </div>
+
+      <div class="hud-center-anchor">
+        <div class="hud-reticle-dot" id="hud-reticle-dot"></div>
+        <div class="hud-interact-prompt hidden" id="hud-interact-prompt">
+          <span class="interact-keycap" id="hud-interact-key">E</span>
+          <span id="hud-interact-label">to interact</span>
+        </div>
       </div>
 
       <div class="psyche-bottom-row">
@@ -80,8 +92,24 @@ export class PsycheHud {
     this.subWrapEl = this.container.querySelector('#hud-sub-wrap') as HTMLElement;
     this.subSpeakerEl = this.container.querySelector('#hud-sub-speaker') as HTMLElement;
     this.subTextEl = this.container.querySelector('#hud-sub-text') as HTMLElement;
+    this.reticleDotEl = this.container.querySelector('#hud-reticle-dot') as HTMLElement;
+    this.interactPromptEl = this.container.querySelector('#hud-interact-prompt') as HTMLElement;
+    this.interactKeyEl = this.container.querySelector('#hud-interact-key') as HTMLElement;
+    this.interactLabelEl = this.container.querySelector('#hud-interact-label') as HTMLElement;
 
     this.redrawInkLine(0.08);
+  }
+
+  public setInteractPrompt(keyLabel: string | null, actionLabel?: string): void {
+    if (!keyLabel || !actionLabel) {
+      this.interactPromptEl.classList.add('hidden');
+      this.reticleDotEl.classList.remove('active');
+      return;
+    }
+    this.interactKeyEl.textContent = keyLabel;
+    this.interactLabelEl.textContent = actionLabel;
+    this.interactPromptEl.classList.remove('hidden');
+    this.reticleDotEl.classList.add('active');
   }
 
   public setVisible(visible: boolean): void {

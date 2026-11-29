@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import './ui/menu.css';
 import { CharacterController } from './engine/CharacterController';
 import { CollisionWorld } from './engine/Collision';
+import { PerspectiveLayers } from './engine/PerspectiveLayers';
 import { PostFX } from './engine/PostFX';
 import { LoadedSchoolEnvironment, SceneLoader } from './engine/SceneLoader';
 import { FirstContactDirector } from './scenes/FirstContactDirector';
@@ -13,6 +14,7 @@ import { RadioSystem } from './systems/RadioSystem';
 import { SettingsStore } from './systems/SettingsStore';
 import { MenuController } from './ui/MenuController';
 import { PsycheHud } from './ui/PsycheHud';
+import { StoryModals } from './ui/StoryModals';
 
 class GameMain {
   private renderer: THREE.WebGLRenderer;
@@ -26,8 +28,10 @@ class GameMain {
   private companion = new CompanionAI();
   private env: LoadedSchoolEnvironment | null = null;
   private titleDiorama: TitleDiorama;
+  private perspectives: PerspectiveLayers;
   private psycheHud: PsycheHud;
   private audio: AudioManager;
+  private storyModals: StoryModals;
   private radio = new RadioSystem();
   private director: FirstContactDirector;
   private menu: MenuController;
@@ -60,10 +64,12 @@ class GameMain {
 
     this.postFx = new PostFX(this.renderer, this.scene, this.camera);
     this.titleDiorama = new TitleDiorama(this.scene);
+    this.perspectives = new PerspectiveLayers(this.scene);
 
     const hudRoot = document.getElementById('hud-root') ?? document.body;
     this.psycheHud = new PsycheHud(hudRoot);
     this.audio = new AudioManager(this.settings, this.psycheHud);
+    this.storyModals = new StoryModals(document.body, this.audio);
 
     this.director = new FirstContactDirector(
       this.characters,
@@ -71,12 +77,15 @@ class GameMain {
       this.audio,
       this.radio,
       this.psycheHud,
+      this.storyModals,
+      this.perspectives,
       () => this.env,
       (y, p) => {
         this.yaw = y;
         this.pitch = p;
       },
-      () => this.camera
+      () => this.camera,
+      (amt) => this.postFx.triggerJolt(amt)
     );
 
     this.menu = new MenuController(
@@ -194,10 +203,14 @@ class GameMain {
   private returnToTitle(): void {
     this.inGame = false;
     this.audio.stopDaisyLoop();
+    this.audio.stopDialStatic();
     this.audio.skipActiveVoice();
+    this.storyModals.reset();
     this.audio.setTitleMode(true);
     this.psycheHud.setVisible(false);
+    this.psycheHud.setInteractPrompt(null);
     this.characters.setVisible(false);
+    this.perspectives.apply('guy');
     this.titleDiorama.setActive(true);
     this.camera.fov = 56;
     this.camera.updateProjectionMatrix();
@@ -207,7 +220,7 @@ class GameMain {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Tab' && this.inGame) {
         e.preventDefault();
-        if (!this.menu.isModalOpen()) {
+        if (!this.menu.isModalOpen() && !this.storyModals.isOpen()) {
           void this.handleCharacterSwitch();
         }
         return;
@@ -215,6 +228,7 @@ class GameMain {
 
       this.keys.add(e.code);
       if (e.code === 'Escape' && this.inGame) {
+        if (this.storyModals.isOpen()) return;
         if (this.menu.isModalOpen()) {
           this.menu.closeModal();
         } else {
@@ -224,10 +238,14 @@ class GameMain {
       }
       if (!this.inGame || this.menu.isModalOpen()) return;
 
+      if (this.storyModals.isOpen()) return;
+
       if (e.code === 'KeyE') {
         void this.director.onInteract();
       } else if (e.code === 'KeyQ') {
         void this.director.onRadioPowerToggle();
+      } else if (e.code === 'KeyT') {
+        void this.director.onRadioDialTrigger();
       } else if (e.code === 'Enter') {
         this.audio.skipActiveVoice();
       } else if (e.code === 'KeyL') {
@@ -249,7 +267,7 @@ class GameMain {
     });
 
     canvas.addEventListener('click', () => {
-      if (this.inGame && !this.menu.isModalOpen() && !this.menu.isTitleVisible()) {
+      if (this.inGame && !this.menu.isModalOpen() && !this.storyModals.isOpen() && !this.menu.isTitleVisible()) {
         try {
           Promise.resolve(canvas.requestPointerLock?.()).catch(() => {});
         } catch {
@@ -259,7 +277,7 @@ class GameMain {
     });
 
     window.addEventListener('mousemove', (e) => {
-      if (!this.inGame || this.menu.isModalOpen() || document.pointerLockElement !== canvas) return;
+      if (!this.inGame || this.menu.isModalOpen() || this.storyModals.isOpen() || document.pointerLockElement !== canvas) return;
       const sens = 0.0022 * this.settings.get().sensitivity;
       this.yaw -= e.movementX * sens;
       this.pitch = Math.max(-0.68, Math.min(0.68, this.pitch - e.movementY * sens));
@@ -286,6 +304,7 @@ class GameMain {
       this.psycheHud.setComposure(next.composure);
       this.psycheHud.setInventory(next.inventory);
     }
+    this.director.onPerspectiveChanged();
     this.companion.resetLook();
     this.companion.notifyDialogueBeat(0.3);
     this.switchCooldown = 2.5;
@@ -345,7 +364,7 @@ class GameMain {
         );
       }
 
-      if (!this.menu.isModalOpen()) {
+      if (!this.menu.isModalOpen() && !this.storyModals.isOpen()) {
         const freezeControl = this.director.phase === 'GUY_COLLAPSING';
         const moveKeys = freezeControl ? new Set<string>() : this.keys;
         this.characters.updateActive(dt, moveKeys, this.yaw, this.pitch, this.camera, this.collision);
@@ -369,13 +388,21 @@ class GameMain {
         if (companion && companion.root.visible) {
           this.companion.update(dt, this.characters, this.collision);
         }
-        this.director.update(elapsed);
+        this.director.update(elapsed, dt);
       }
 
-      this.postFx.setFearStress(this.psycheHud.getStress(), elapsed);
+      const activeActor = this.characters.getActive();
+      this.postFx.setFearStress(this.psycheHud.getStress(), elapsed, {
+        dt,
+        antagonistActive: this.audio.antagonistSpeaking,
+        camera: this.camera,
+        activeFlashlight: activeActor?.flashlightSpot,
+        flashlightEnabled: activeActor?.flashlightEnabled ?? false,
+        paranoiaTint: activeActor?.id === 'girl',
+      });
     } else {
       this.titleDiorama.update(dt, elapsed, this.camera);
-      this.postFx.setFearStress(0.22, elapsed);
+      this.postFx.setFearStress(0.22, elapsed, { dt });
     }
 
     this.postFx.render(dt);

@@ -49,12 +49,18 @@ export class AudioManager {
   private roomDaisyGain: GainNode | null = null;
   private roomDaisyFilter: BiquadFilterNode | null = null;
 
+  private dialStaticSrc: AudioBufferSourceNode | null = null;
+  private dialStaticGain: GainNode | null = null;
+
   private activeVoiceSrc: AudioBufferSourceNode | null = null;
   private activeVoiceStaticSrc: AudioBufferSourceNode | null = null;
+  private activeAntagRumbleOsc: OscillatorNode | null = null;
+  private activeAntagRumbleGain: GainNode | null = null;
   private activeVoiceDone: (() => void) | null = null;
   private activeVoiceTimer: number | null = null;
   private stepToggle = false;
   private unlocked = false;
+  public antagonistSpeaking = false;
   public onUnlockChange?: (unlocked: boolean) => void;
 
   public constructor(settings: SettingsStore, hud: PsycheHud) {
@@ -416,7 +422,73 @@ export class AudioManager {
     this.roomDaisyGain = null;
   }
 
+  public async startDialStatic(): Promise<void> {
+    if (this.dialStaticSrc) return;
+    const buf = await this.loadBuffer('/assets/audio/oga_static_ScatterNoise1.mp3');
+    if (!buf || !this.ctx || !this.sfxGain || this.dialStaticSrc) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const g = this.ctx.createGain();
+    g.gain.value = 0.22;
+    src.connect(g);
+    g.connect(this.sfxGain);
+    src.start();
+    this.dialStaticSrc = src;
+    this.dialStaticGain = g;
+  }
+
+  public setDialStaticProximity(distMHz: number): void {
+    if (!this.ctx || !this.dialStaticGain) return;
+    // Lower static hiss sharply near target frequency 87.3 MHz
+    const clarity = Math.max(0, 1 - distMHz / 1.5);
+    const vol = Math.max(0.03, 0.28 - clarity * 0.23);
+    this.dialStaticGain.gain.setTargetAtTime(vol, this.ctx.currentTime, 0.05);
+  }
+
+  public stopDialStatic(): void {
+    if (this.dialStaticSrc) {
+      try { this.dialStaticSrc.stop(); } catch { /* ignore */ }
+      this.dialStaticSrc = null;
+    }
+    this.dialStaticGain?.disconnect();
+    this.dialStaticGain = null;
+  }
+
+  /** Three slow muffled footsteps creeping behind the listener's shoulders, stopping dead. */
+  public async playPhantomStepsBehind(): Promise<void> {
+    await this.ensureUnlocked();
+    if (!this.ctx || !this.sfxGain) return;
+    const steps = [
+      { url: FOOTSTEP_LEFT[0], delayMs: 0, pan: -0.55, vol: 0.24 },
+      { url: FOOTSTEP_RIGHT[1], delayMs: 560, pan: 0.45, vol: 0.34 },
+      { url: FOOTSTEP_LEFT[2], delayMs: 1120, pan: -0.22, vol: 0.46 },
+    ];
+    for (const s of steps) {
+      window.setTimeout(async () => {
+        const buf = await this.loadBuffer(s.url);
+        if (!buf || !this.ctx || !this.sfxGain) return;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.playbackRate.value = 0.78;
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 540;
+        const pan = this.ctx.createStereoPanner();
+        pan.pan.value = s.pan;
+        const g = this.ctx.createGain();
+        g.gain.value = s.vol;
+        src.connect(lp);
+        lp.connect(pan);
+        pan.connect(g);
+        g.connect(this.sfxGain);
+        src.start();
+      }, s.delayMs);
+    }
+  }
+
   public skipActiveVoice(): void {
+    this.antagonistSpeaking = false;
     if (this.activeVoiceTimer !== null) {
       window.clearTimeout(this.activeVoiceTimer);
       this.activeVoiceTimer = null;
@@ -429,6 +501,12 @@ export class AudioManager {
       try { this.activeVoiceStaticSrc.stop(); } catch { /* ignore */ }
       this.activeVoiceStaticSrc = null;
     }
+    if (this.activeAntagRumbleOsc) {
+      try { this.activeAntagRumbleOsc.stop(); } catch { /* ignore */ }
+      this.activeAntagRumbleOsc = null;
+    }
+    this.activeAntagRumbleGain?.disconnect();
+    this.activeAntagRumbleGain = null;
     this.hud.showSubtitle('', '', false);
     const done = this.activeVoiceDone;
     this.activeVoiceDone = null;
@@ -443,6 +521,10 @@ export class AudioManager {
   ): Promise<void> {
     this.skipActiveVoice();
 
+    if (speaker === 'ANTAGONIST') {
+      this.antagonistSpeaking = true;
+    }
+
     if (this.settings.get().subtitles) {
       this.hud.showSubtitle(speaker, subtitle, true);
     }
@@ -450,6 +532,9 @@ export class AudioManager {
     const buf = await this.loadBuffer(url);
     return new Promise<void>((resolve) => {
       const finish = () => {
+        if (speaker === 'ANTAGONIST') {
+          this.antagonistSpeaking = false;
+        }
         if (this.activeVoiceTimer !== null) {
           window.clearTimeout(this.activeVoiceTimer);
           this.activeVoiceTimer = null;
@@ -458,6 +543,12 @@ export class AudioManager {
           try { this.activeVoiceStaticSrc.stop(); } catch { /* ignore */ }
           this.activeVoiceStaticSrc = null;
         }
+        if (this.activeAntagRumbleOsc) {
+          try { this.activeAntagRumbleOsc.stop(); } catch { /* ignore */ }
+          this.activeAntagRumbleOsc = null;
+        }
+        this.activeAntagRumbleGain?.disconnect();
+        this.activeAntagRumbleGain = null;
         this.activeVoiceSrc = null;
         this.activeVoiceDone = null;
         this.hud.showSubtitle('', '', false);
@@ -477,13 +568,32 @@ export class AudioManager {
           src.connect(bp);
           bp.connect(this.voiceGain);
 
+          // Oppressive sub-bass dread rumble whenever THE UNMARKED speaks
+          if (this.sfxGain) {
+            const osc = this.ctx.createOscillator();
+            osc.type = 'sawtooth';
+            osc.frequency.value = 46;
+            const subLp = this.ctx.createBiquadFilter();
+            subLp.type = 'lowpass';
+            subLp.frequency.value = 115;
+            const rg = this.ctx.createGain();
+            rg.gain.setValueAtTime(0.001, this.ctx.currentTime);
+            rg.gain.linearRampToValueAtTime(0.14, this.ctx.currentTime + 0.35);
+            osc.connect(subLp);
+            subLp.connect(rg);
+            rg.connect(this.sfxGain);
+            osc.start();
+            this.activeAntagRumbleOsc = osc;
+            this.activeAntagRumbleGain = rg;
+          }
+
           void this.loadBuffer('/assets/audio/oga_static_ScatterNoise1.mp3').then((stBuf) => {
             if (!stBuf || !this.ctx || !this.voiceGain || this.activeVoiceSrc !== src) return;
             const st = this.ctx.createBufferSource();
             st.buffer = stBuf;
             st.loop = true;
             const sg = this.ctx.createGain();
-            sg.gain.value = 0.08;
+            sg.gain.value = 0.095;
             st.connect(sg);
             sg.connect(this.voiceGain);
             st.start();

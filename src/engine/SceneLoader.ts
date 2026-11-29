@@ -4,6 +4,13 @@ import { CollisionWorld } from './Collision';
 import { HorrorAtmosphere } from './HorrorAtmosphere';
 import { DoorController, LockerInstance } from '../types/game';
 
+export interface CurseActor {
+  root: THREE.Group;
+  mixer: THREE.AnimationMixer;
+  stalk: THREE.AnimationAction | null;
+  idle: THREE.AnimationAction | null;
+}
+
 export interface LoadedSchoolEnvironment {
   root: THREE.Group;
   mixer: THREE.AnimationMixer;
@@ -14,6 +21,11 @@ export interface LoadedSchoolEnvironment {
   flashlight: THREE.Object3D | null;
   flashlightBeacon: THREE.Group | null;
   schoolKey203: THREE.Object3D | null;
+  attendanceRegister: THREE.Object3D | null;
+  attendanceBeacon: THREE.Group | null;
+  resonanceFork: THREE.Object3D | null;
+  forkBeacon: THREE.Group | null;
+  curseActor: CurseActor | null;
   atmosphere: HorrorAtmosphere;
 }
 
@@ -109,13 +121,24 @@ export class SceneLoader {
 
     onProgress?.(0.82, 'PLACING ROOM PROPS & ATMOSPHERE...');
     const [propsRes] = await Promise.all([
-      this.placeProps(scene, collision),
+      this.placeProps(scene, root, collision),
       atmosphere.build(root, this.loader, collision).catch((err) => {
         console.warn('HorrorAtmosphere non-fatal warning:', err);
       }),
     ]);
 
-    const { lockers, lockerMixers, flashlight, flashlightBeacon, schoolKey203 } = propsRes;
+    const {
+      lockers,
+      lockerMixers,
+      flashlight,
+      flashlightBeacon,
+      schoolKey203,
+      attendanceRegister,
+      attendanceBeacon,
+      resonanceFork,
+      forkBeacon,
+      curseActor,
+    } = propsRes;
     onProgress?.(1.0, 'SCHOOL READY');
 
     return {
@@ -128,6 +151,11 @@ export class SceneLoader {
       flashlight,
       flashlightBeacon,
       schoolKey203,
+      attendanceRegister,
+      attendanceBeacon,
+      resonanceFork,
+      forkBeacon,
+      curseActor,
       atmosphere,
     };
   }
@@ -232,6 +260,7 @@ export class SceneLoader {
 
   private async placeProps(
     scene: THREE.Scene,
+    schoolRoot: THREE.Group,
     collision: CollisionWorld
   ): Promise<{
     lockers: LockerInstance[];
@@ -239,17 +268,31 @@ export class SceneLoader {
     flashlight: THREE.Object3D | null;
     flashlightBeacon: THREE.Group | null;
     schoolKey203: THREE.Object3D | null;
+    attendanceRegister: THREE.Object3D | null;
+    attendanceBeacon: THREE.Group | null;
+    resonanceFork: THREE.Object3D | null;
+    forkBeacon: THREE.Group | null;
+    curseActor: CurseActor | null;
   }> {
     const lockers: LockerInstance[] = [];
     const lockerMixers: THREE.AnimationMixer[] = [];
     let flashlight: THREE.Object3D | null = null;
     let flashlightBeacon: THREE.Group | null = null;
     let schoolKey203: THREE.Object3D | null = null;
+    let attendanceRegister: THREE.Object3D | null = null;
+    let attendanceBeacon: THREE.Group | null = null;
+    let resonanceFork: THREE.Object3D | null = null;
+    let forkBeacon: THREE.Group | null = null;
+    let curseActor: CurseActor | null = null;
 
-    const [lockerRes, flashRes, keyRes] = await Promise.allSettled([
+    const texLoader = new THREE.TextureLoader();
+    const [lockerRes, flashRes, keyRes, forkRes, curseRes, sheetRes] = await Promise.allSettled([
       this.loader.loadAsync('/assets/props/Locker.glb'),
       this.loader.loadAsync('/assets/props/Flashlight.glb'),
       this.loader.loadAsync('/assets/props/School_key_203.glb'),
+      this.loader.loadAsync('/assets/models/fork.glb'),
+      this.loader.loadAsync('/assets/models/curse.glb'),
+      texLoader.loadAsync('/assets/textures/attendance_sheet.png'),
     ]);
 
     // 3 Hallway Lockers with independent Locker_Open_Close animation mixers
@@ -307,7 +350,7 @@ export class SceneLoader {
       flashlight.scale.setScalar(1.25);
       scene.add(flashlight);
 
-      flashlightBeacon = this.createCheckpointBeacon(10.42, 8.93);
+      flashlightBeacon = this.createCheckpointBeacon(10.42, 8.93, 0.788);
       flashlightBeacon.visible = false;
       scene.add(flashlightBeacon);
     } else {
@@ -326,14 +369,126 @@ export class SceneLoader {
       console.warn('School_key_203.glb load warning:', keyRes.reason);
     }
 
-    return { lockers, lockerMixers, flashlight, flashlightBeacon, schoolKey203 };
+    // Scene 3: Attendance Register resting on Archive_Worktable (Teacher_Desk_Top_0012) inside AV_Records
+    if (sheetRes.status === 'fulfilled') {
+      const deskObj = schoolRoot.getObjectByName('Teacher_Desk_Top_0012');
+      let wx = -10.22;
+      let wy = 0.785;
+      let wz = 0.0;
+      if (deskObj) {
+        const dBox = new THREE.Box3().setFromObject(deskObj);
+        const dc = new THREE.Vector3();
+        dBox.getCenter(dc);
+        wx = dc.x;
+        wy = dBox.max.y + 0.005;
+        wz = dc.z;
+      }
+      const tex = sheetRes.value;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const sheet = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.36, 0.46),
+        new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, side: THREE.DoubleSide })
+      );
+      sheet.position.set(wx, wy, wz);
+      sheet.rotation.set(-Math.PI / 2, 0, 0.22);
+      scene.add(sheet);
+      attendanceRegister = sheet;
+
+      attendanceBeacon = this.createCheckpointBeacon(wx, wz, wy + 0.004);
+      attendanceBeacon.visible = false;
+      scene.add(attendanceBeacon);
+    }
+
+    // Scene 4: Resonance Fork resting on Flashlight_Table inside Storage
+    if (forkRes.status === 'fulfilled') {
+      const fTable = schoolRoot.getObjectByName('Flashlight_Table');
+      let fx = -12.92;
+      let fy = 0.78;
+      let fz = 8.63;
+      if (fTable) {
+        const tBox = new THREE.Box3().setFromObject(fTable);
+        const tc = new THREE.Vector3();
+        tBox.getCenter(tc);
+        fx = tc.x;
+        fy = tBox.max.y;
+        fz = tc.z;
+      }
+      const rawFork = forkRes.value.scene;
+      this.enforceNearestTextures(rawFork);
+      rawFork.rotation.set(Math.PI * 0.5, 0.15, 0.48);
+      rawFork.updateMatrixWorld(true);
+      const fb = new THREE.Box3().setFromObject(rawFork);
+      const fs = new THREE.Vector3();
+      fb.getSize(fs);
+      const scale = Math.max(0.01, 0.28 / Math.max(fs.x, fs.z, 0.01));
+      rawFork.scale.multiplyScalar(scale);
+      rawFork.updateMatrixWorld(true);
+      const grounded = new THREE.Box3().setFromObject(rawFork);
+      rawFork.position.y += fy - grounded.min.y;
+
+      const wrap = new THREE.Group();
+      wrap.name = 'Storage_Resonance_Fork';
+      wrap.position.set(fx, 0, fz);
+      wrap.add(rawFork);
+      scene.add(wrap);
+      resonanceFork = wrap;
+
+      forkBeacon = this.createCheckpointBeacon(fx, fz, fy + 0.006);
+      forkBeacon.visible = false;
+      scene.add(forkBeacon);
+    } else {
+      console.warn('fork.glb load warning:', forkRes.reason);
+    }
+
+    // THE UNMARKED (curse.glb) ready for Scene 3 doorway sighting & Phase 5 hunt
+    if (curseRes.status === 'fulfilled') {
+      const cScene = curseRes.value.scene;
+      this.enforceNearestTextures(cScene);
+      cScene.updateMatrixWorld(true);
+      const cb = new THREE.Box3().setFromObject(cScene);
+      const cs = new THREE.Vector3();
+      cb.getSize(cs);
+      const scale = cs.y > 0.01 ? 2.02 / cs.y : 1;
+      cScene.scale.setScalar(scale);
+      cScene.updateMatrixWorld(true);
+      const grounded = new THREE.Box3().setFromObject(cScene);
+      cScene.position.y -= grounded.min.y;
+
+      const wrap = new THREE.Group();
+      wrap.name = 'The_Unmarked_Entity';
+      wrap.visible = false;
+      wrap.add(cScene);
+      scene.add(wrap);
+
+      const cMixer = new THREE.AnimationMixer(cScene);
+      const stalkClip = curseRes.value.animations.find((a) => a.name === 'Curse_Stalk') ?? curseRes.value.animations[0];
+      const idleClip = curseRes.value.animations.find((a) => a.name === 'Curse_Idle') ?? curseRes.value.animations[0];
+      const stalk = stalkClip ? cMixer.clipAction(stalkClip) : null;
+      const idle = idleClip ? cMixer.clipAction(idleClip) : null;
+      curseActor = { root: wrap, mixer: cMixer, stalk, idle };
+    } else {
+      console.warn('curse.glb load warning:', curseRes.reason);
+    }
+
+    return {
+      lockers,
+      lockerMixers,
+      flashlight,
+      flashlightBeacon,
+      schoolKey203,
+      attendanceRegister,
+      attendanceBeacon,
+      resonanceFork,
+      forkBeacon,
+      curseActor,
+    };
   }
 
-  private createCheckpointBeacon(x: number, z: number): THREE.Group {
+  private createCheckpointBeacon(x: number, z: number, surfaceY = 0.788): THREE.Group {
     const group = new THREE.Group();
     group.position.set(x, 0, z);
 
-    // Subtle thin tabletop objective ring framing the flashlight on Desk_00123
+    // Subtle thin tabletop objective ring framing the item
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0xe8c47a,
       transparent: true,
@@ -343,11 +498,11 @@ export class SceneLoader {
     });
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.19, 0.215, 40), ringMat);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.788;
+    ring.position.y = surfaceY;
     ring.name = 'beacon_ring';
     group.add(ring);
 
-    // Minimal delicate diamond chevron hovering softly just above the flashlight
+    // Minimal delicate diamond chevron hovering softly just above the item
     const pinMat = new THREE.MeshBasicMaterial({
       color: 0xf4dca4,
       transparent: true,
@@ -355,13 +510,14 @@ export class SceneLoader {
     });
     const pin = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), pinMat);
     pin.scale.set(0.85, 1.35, 0.85);
-    pin.position.y = 1.06;
+    pin.position.y = surfaceY + 0.27;
+    pin.userData.baseY = surfaceY + 0.27;
     pin.name = 'beacon_pin';
     group.add(pin);
 
-    // Faint warm overhead glint on the flashlight so it catches the player's eye in dark Room_101
+    // Faint warm overhead glint on the item
     const glint = new THREE.PointLight(0xffd28a, 0.55, 2.1, 2.0);
-    glint.position.set(0, 1.15, 0);
+    glint.position.set(0, surfaceY + 0.36, 0);
     glint.name = 'beacon_glint';
     group.add(glint);
 
