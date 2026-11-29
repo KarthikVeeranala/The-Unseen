@@ -21,9 +21,9 @@ To survive the night, **GUY** and **GIRL** must bridge two incompatible psycholo
 
 | Character | Image | Domain & Role |
 | :--- | :---: | :--- |
-| **GUY** (`guy.glb`) | ![GUY](file:///C:/Users/bhupa/.gemini/antigravity/brain/5f22b550-f226-4cde-a0aa-538c3ac4d42c/guy_horror_perspective_1795949370460.jpg) | **Fear of Abandonment & Isolation.** Wide ash-grey fog, floating dust, dissolving grey `Idle` echoes. Picks up **Flashlight**, **Resonance Fork**, and **Room 102 Key**. |
-| **GIRL** (`girl.glb`) | ![GIRL](file:///C:/Users/bhupa/.gemini/antigravity/brain/5f22b550-f226-4cde-a0aa-538c3ac4d42c/girl_horror_perspective_1795949373383.jpg) | **Fear of Claustrophobia & Paranoia.** Compressed FOV, crimson vignette, CRT snow, red-eyed doorway watchers. Picks up **Portable Radio**, tunes **87.3 MHz**, perceives **Crimson Seals**. |
-| **THE UNMARKED** (`curse.glb`) | ![THE UNMARKED](file:///C:/Users/bhupa/.gemini/antigravity/brain/5f22b550-f226-4cde-a0aa-538c3ac4d42c/curse_jumpscare_closeup_1795966069773.jpg) | **The Wing B Entity.** Lurks until the player enters `Hallway_Lobby`, then hunts and phases through hallway bench barricades. 3 Jumpscares or 0% Composure = Game Over. |
+| **GUY** (`guy.glb`) | ![GUY](screenshots/guy_ingame.png) | **Fear of Abandonment & Isolation.** Wide ash-grey fog, floating dust, dissolving grey `Idle` echoes. Picks up **Flashlight**, **Resonance Fork**, and **Room 102 Key**. |
+| **GIRL** (`girl.glb`) | ![GIRL](screenshots/girl_ingame.png) | **Fear of Claustrophobia & Paranoia.** Compressed FOV, crimson vignette, CRT snow, red-eyed doorway watchers. Picks up **Portable Radio**, tunes **87.3 MHz**, perceives **Crimson Seals**. |
+| **THE UNMARKED** (`curse.glb`) | ![THE UNMARKED](screenshots/curse_ingame.png) | **The Wing B Entity.** Lurks until the player enters `Hallway_Lobby`, then hunts and phases through hallway bench barricades. 3 Jumpscares or 0% Composure = Game Over. |
 
 ---
 
