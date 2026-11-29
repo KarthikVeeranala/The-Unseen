@@ -9,8 +9,8 @@ interface WheelSlice {
 }
 
 const SLICES: WheelSlice[] = [
-  { id: 'none', label: 'Empty Hands', iconUrl: '/assets/ui/icon_hand.svg', isSvg: true, angleDeg: -90 },
-  { id: 'flashlight', label: 'Flashlight', iconUrl: '/assets/ui/icon_flashlight.svg', isSvg: true, angleDeg: -18 },
+  { id: 'none', label: 'Empty Hands', iconUrl: '/assets/ui/icon_hands.jpg', angleDeg: -90 },
+  { id: 'flashlight', label: 'Flashlight', iconUrl: '/assets/ui/icon_torch.jpg', angleDeg: -18 },
   { id: 'radio', label: 'Radio', iconUrl: '/assets/ui/icon_radio.png', angleDeg: 54 },
   { id: 'fork', label: 'Resonance Fork', iconUrl: '/assets/ui/icon_fork.png', angleDeg: 126 },
   { id: 'bindingPaper', label: 'Binding Paper', iconUrl: '/assets/ui/icon_binding_paper.png', angleDeg: 198 },

@@ -276,7 +276,7 @@ export class CharacterController {
 
   public triggerDodge(keys: Set<string>, cameraYaw: number): boolean {
     const active = this.getActive();
-    if (!active || this.dodgeCooldown > 0 || active.oneShotTimer > 0) return false;
+    if (!active || this.inputLocked || this.dodgeCooldown > 0 || active.oneShotTimer > 0) return false;
 
     const dir = this.computeMoveVector(keys, cameraYaw);
     if (dir.lengthSq() < 0.01) {

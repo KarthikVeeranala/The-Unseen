@@ -9,6 +9,7 @@ import { LoadedSchoolEnvironment, SceneLoader } from './engine/SceneLoader';
 import { FirstContactDirector } from './scenes/FirstContactDirector';
 import { TitleDiorama } from './scenes/TitleDiorama';
 import { AudioManager } from './systems/AudioManager';
+import { BarkManager } from './systems/BarkManager';
 import { CompanionAI } from './systems/CompanionAI';
 import { RadioSystem } from './systems/RadioSystem';
 import { SettingsStore } from './systems/SettingsStore';
@@ -32,6 +33,7 @@ class GameMain {
   private perspectives: PerspectiveLayers;
   private psycheHud: PsycheHud;
   private audio: AudioManager;
+  private barks: BarkManager;
   private storyModals: StoryModals;
   private radialWheel: RadialWheel;
   private radio = new RadioSystem();
@@ -71,6 +73,7 @@ class GameMain {
     const hudRoot = document.getElementById('hud-root') ?? document.body;
     this.psycheHud = new PsycheHud(hudRoot);
     this.audio = new AudioManager(this.settings, this.psycheHud);
+    this.barks = new BarkManager(this.audio);
     this.storyModals = new StoryModals(document.body, this.audio);
     this.radialWheel = new RadialWheel(document.body);
 
@@ -289,7 +292,15 @@ class GameMain {
         }
       } else if (e.code === 'Space') {
         e.preventDefault();
-        this.characters.triggerDodge(this.keys, this.yaw);
+        if (!this.characters.inputLocked && !this.radialWheel.isOpen()) {
+          const dodged = this.characters.triggerDodge(this.keys, this.yaw);
+          if (dodged) {
+            const active = this.characters.getActive();
+            if (active && this.director.phase !== 'GUY_ROOM_EXPLORE' && this.director.phase !== 'GIRL_WAKE_RADIO') {
+              this.barks.playDodgeBark(active.id);
+            }
+          }
+        }
       } else if (e.code === 'KeyC' && !e.repeat) {
         const active = this.characters.getActive();
         if (active && !this.characters.inputLocked && !this.radialWheel.isOpen()) {
@@ -381,6 +392,9 @@ class GameMain {
     this.companion.notifyDialogueBeat(0.3);
     this.switchCooldown = 2.5;
     this.psycheHud.setSwitchStatus(nextId, this.switchCooldown, true);
+    if (this.director.phase !== 'HALLWAY_REUNION') {
+      this.barks.play('swap', nextId);
+    }
   }
 
   private testSlamLocker(): void {
@@ -427,6 +441,12 @@ class GameMain {
     }
 
     if (this.inGame && !this.menu.isTitleVisible() && this.assetsReady) {
+      if (this.menu.isModalOpen()) {
+        // Full game pause: freeze all simulation, mixers, atmosphere, and timers
+        this.postFx.render(0);
+        return;
+      }
+
       if (this.switchCooldown > 0) {
         this.switchCooldown = Math.max(0, this.switchCooldown - dt);
         this.psycheHud.setSwitchStatus(

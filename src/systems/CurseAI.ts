@@ -3,6 +3,7 @@ import { CharacterController } from '../engine/CharacterController';
 import { CollisionWorld } from '../engine/Collision';
 import { CurseActor } from '../engine/SceneLoader';
 import { AudioManager } from './AudioManager';
+import { BarkManager } from './BarkManager';
 
 export type CurseState = 'DORMANT' | 'STALKING' | 'HUNTING' | 'STUNNED' | 'EXPOSED' | 'DEAD';
 
@@ -15,6 +16,7 @@ export class CurseAI {
   private activeClipName = '';
   private huntTarget = new THREE.Vector3();
   private coreGlow: THREE.PointLight | null = null;
+  private barks: BarkManager | null = null;
 
   public reset(actor: CurseActor | null): void {
     this.state = 'DORMANT';
@@ -152,20 +154,8 @@ export class CurseAI {
       active.composure = Math.max(0.08, active.composure - 0.032 * dt);
       if (this.barkCooldown <= 0 && dist < 5.8) {
         this.barkCooldown = 9.5;
-        const idx = Math.random() < 0.5 ? 1 : 2;
-        const url =
-          active.id === 'guy'
-            ? `/assets/audio/voices/bark_guy_curse_near_${idx}.wav`
-            : `/assets/audio/voices/bark_girl_curse_near_${idx}.wav`;
-        const line =
-          active.id === 'guy'
-            ? idx === 1
-              ? "It's right behind us—don't look back!"
-              : 'Stay in the light, keep moving!'
-            : idx === 1
-              ? 'Too close. Get the fork ready.'
-              : 'Watch the corner—it is pacing us.';
-        void audio.playVoice(url, active.id === 'guy' ? 'GUY' : 'GIRL', line);
+        if (!this.barks) this.barks = new BarkManager(audio);
+        this.barks.play('near', active.id);
       }
     }
 
@@ -179,16 +169,8 @@ export class CurseAI {
       active.composure = Math.max(0.08, active.composure - 0.24);
       onPlayerHurt(active.composure);
 
-      const hurtIdx = Math.floor(Math.random() * 3) + 1;
-      const hurtUrl =
-        active.id === 'guy'
-          ? `/assets/audio/voices/bark_guy_hurt_${hurtIdx}.wav`
-          : `/assets/audio/voices/bark_girl_hurt_${hurtIdx}.wav`;
-      void audio.playVoice(
-        hurtUrl,
-        active.id === 'guy' ? 'GUY' : 'GIRL',
-        active.id === 'guy' ? 'Gah—back off!' : 'Damn it—keep distance!'
-      );
+      if (!this.barks) this.barks = new BarkManager(audio);
+      this.barks.play('hurt', active.id);
     }
   }
 

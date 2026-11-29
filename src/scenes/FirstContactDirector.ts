@@ -417,30 +417,17 @@ export class FirstContactDirector {
       return dot >= minDot;
     };
 
-    // Scene 1A: GUY interacts inside Room_101
+    // Scene 1A: GUY interacts inside Room_101 (strict distance & direct reticle aim)
     if (this.phase === 'GUY_ROOM_EXPLORE' && active.id === 'guy') {
-      if (env.flashlight && env.flashlight.visible && isAimedAt(env.flashlight.position, 2.5, 0.86)) {
+      if (env.flashlight && env.flashlight.visible && isAimedAt(env.flashlight.position, 1.75, 0.91)) {
         await this.triggerGuyFlashlightCollapse(env);
-        return true;
-      }
-
-      if (!this.deskEchoTriggered && isAimedAt({ x: 11.6, z: 9.2 }, 2.6, 0.86)) {
-        this.deskEchoTriggered = true;
-        this.characters.playOneShot(active, 'Interact', 0.8);
-        this.audio.playPaperSfx();
-        await this.waitMs(450);
-        void this.audio.playVoice(
-          '/assets/audio/voices/guy_03_desks.wav',
-          'GUY',
-          "Whoa—hey, hang on, did you just—gone. Notebooks open, pens uncapped... everyone left mid-sentence. What even happened here?"
-        );
         return true;
       }
     }
 
     // Scene 1B: GIRL picks up small_radio.glb on Teacher_Desk3 in Room_204
     if (this.phase === 'GIRL_WAKE_RADIO' && active.id === 'girl' && !this.radio.pickedUp) {
-      if (isAimedAt(this.radio.propPosition, 2.5, 0.86)) {
+      if (isAimedAt(this.radio.propPosition, 1.75, 0.91)) {
         this.interactLocked = true;
         this.characters.playOneShot(active, 'Interact', 0.85);
         this.radio.pickUp();
@@ -463,7 +450,7 @@ export class FirstContactDirector {
 
     // Scene 3: Inspect Attendance Register on Archive_Worktable in AV_Records
     if (this.phase === 'COOP_RECORDS_CLUE' && env.attendanceRegister) {
-      if (isAimedAt(env.attendanceRegister.position, 2.6, 0.86)) {
+      if (isAimedAt(env.attendanceRegister.position, 1.8, 0.91)) {
         this.characters.playOneShot(active, 'Interact', 0.75);
         const token = this.runToken;
         this.modals.openSheet(() => {
@@ -479,7 +466,7 @@ export class FirstContactDirector {
 
     // Scene 4: Grab Resonance Fork (fork.glb) on Flashlight_Table inside Storage
     if (this.phase === 'STORAGE_FORK_DISCOVERY' && !this.forkPickedUp && env.resonanceFork) {
-      if (isAimedAt(env.resonanceFork.position, 2.5, 0.86)) {
+      if (isAimedAt(env.resonanceFork.position, 1.75, 0.91)) {
         await this.triggerForkPickupAndBlackout(env);
         return true;
       }
@@ -487,7 +474,7 @@ export class FirstContactDirector {
 
     // Stage 1: Pick up School_key_203.glb in Principal_Office
     if (this.phase === 'STAGE1_ECHO_HUNT' && !this.key203PickedUp && env.schoolKey203?.visible) {
-      if (isAimedAt(env.schoolKey203.position, 2.6, 0.86)) {
+      if (isAimedAt(env.schoolKey203.position, 1.8, 0.91)) {
         await this.collectKey203(env);
         return true;
       }
@@ -498,12 +485,12 @@ export class FirstContactDirector {
       if (await this.onUseBindingPaper()) return true;
     }
 
-    // Door interactions (strict reticle aim)
+    // Door interactions (strict reticle aim & reduced distance)
     let bestDoor = null as typeof env.doors[number] | null;
-    let bestDist = 2.9;
+    let bestDist = 1.95;
     for (const d of env.doors) {
       const dist = Math.hypot(d.position.x - active.position.x, d.position.z - active.position.z);
-      if (dist < bestDist && isAimedAt(d.position, 2.9, 0.82)) {
+      if (dist < bestDist && isAimedAt(d.position, 1.95, 0.88)) {
         bestDist = dist;
         bestDoor = d;
       }
@@ -593,7 +580,8 @@ export class FirstContactDirector {
       actors.guy.inventory.flashlight = true;
       actors.guy.composure = 0.62;
       actors.guy.yaw = -Math.PI * 0.5;
-      // Stage GIRL visibly in Hallway_Lobby waiting so GUY can walk up to her
+      // Stage GIRL visibly in Hallway_Lobby waiting (frozen so she stays right there until GUY walks up)
+      this.companion.frozen = true;
       actors.girl.root.visible = true;
       actors.girl.position.set(0.35, 0, 0.85);
       actors.girl.yaw = Math.PI;
@@ -689,9 +677,10 @@ export class FirstContactDirector {
       }
     }
 
-    // Trigger Scene 2 Hallway Reunion only once GUY gets close enough to GIRL in Hallway_Lobby
+    // Trigger Scene 2 Hallway Reunion only once GUY gets close to where GIRL is actually standing
     if (this.phase === 'GUY_EXIT_TO_HALLWAY' && !this.reunionTriggered && active.id === 'guy') {
-      if (Math.hypot(active.position.x - 0.35, active.position.z - 0.85) < 3.1) {
+      const girlPos = this.characters.actors?.girl.position;
+      if (girlPos && Math.hypot(active.position.x - girlPos.x, active.position.z - girlPos.z) < 2.8) {
         this.reunionTriggered = true;
         void this.playHallwayReunion(env);
       }
@@ -877,43 +866,39 @@ export class FirstContactDirector {
     };
 
     if (this.phase === 'GUY_ROOM_EXPLORE' && active.id === 'guy') {
-      if (env.flashlight && env.flashlight.visible && isLookingNear(env.flashlight.position, 2.4)) {
+      if (env.flashlight && env.flashlight.visible && isLookingNear(env.flashlight.position, 1.75, 0.91)) {
         this.hud.setInteractPrompt('E', 'Pick up Flashlight');
-        return;
-      }
-      if (!this.deskEchoTriggered && isLookingNear({ x: 11.6, z: 9.2 }, 2.6, 0.3)) {
-        this.hud.setInteractPrompt('E', 'Inspect Student Desk');
         return;
       }
     }
 
     if (this.phase === 'GIRL_WAKE_RADIO' && active.id === 'girl' && !this.radio.pickedUp) {
-      if (isLookingNear(this.radio.propPosition, 2.5)) {
+      if (isLookingNear(this.radio.propPosition, 1.75, 0.91)) {
         this.hud.setInteractPrompt('E', 'Pick up Portable Radio');
         return;
       }
     }
 
     if (this.phase === 'COOP_RECORDS_CLUE' && env.attendanceRegister) {
-      if (isLookingNear(env.attendanceRegister.position, 2.6)) {
+      if (isLookingNear(env.attendanceRegister.position, 1.8, 0.91)) {
         this.hud.setInteractPrompt('E', 'Inspect Attendance Register');
         return;
       }
     }
 
     if (this.phase === 'STORAGE_FORK_DISCOVERY' && !this.forkPickedUp && env.resonanceFork) {
-      if (isLookingNear(env.resonanceFork.position, 2.5)) {
+      if (isLookingNear(env.resonanceFork.position, 1.75, 0.91)) {
         this.hud.setInteractPrompt('E', 'Pick up Resonance Fork');
         return;
       }
     }
 
-    // Closest door directly aimed at by player reticle
+    // Closest door directly aimed at by player reticle (strict distance)
     let bestDoor = null as typeof env.doors[number] | null;
     let bestScore = Infinity;
     for (const d of env.doors) {
       const dist = Math.hypot(d.position.x - active.position.x, d.position.z - active.position.z);
-      if (dist < 2.8 && isLookingNear(d.position, 2.8, 0.82) && dist < bestScore) {
+      if (dist < 1.95 && isLookingNear(d.position, 1.95, 0.88) && dist < bestScore) {
         bestScore = dist;
         bestDoor = d;
       }
@@ -1003,8 +988,9 @@ export class FirstContactDirector {
     girl.position.set(7.4, 0, -7.8);
     girl.yaw = -2.35;
     girl.root.rotation.y = girl.yaw;
-    girl.flashlightEnabled = true;
-    this.characters.setEquippedHandItem(girl, 'flashlight');
+    // Keep GIRL's torch OFF until she finishes standing up properly
+    girl.flashlightEnabled = false;
+    this.characters.setEquippedHandItem(girl, 'none');
 
     this.characters.activeId = 'girl';
     this.perspectives.apply('girl', girl.flashlightSpot, this.getCamera());
@@ -1045,6 +1031,9 @@ export class FirstContactDirector {
 
     this.characters.inputLocked = false;
     this.interactLocked = false;
+    girl.flashlightEnabled = true;
+    this.characters.setEquippedHandItem(girl, 'flashlight');
+    this.audio.playFlashlightClick();
     this.hud.setObjective(
       'Investigate the music coming from the teacher desk',
       'aim at the radio and press [E]'
