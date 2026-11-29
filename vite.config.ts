@@ -47,8 +47,28 @@ function antiIdmAudioPlugin(): Plugin {
   };
 }
 
+function relativeAssetsBundlePlugin(): Plugin {
+  return {
+    name: 'relative-assets-bundle',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      for (const item of Object.values(bundle)) {
+        if (item.type === 'chunk') {
+          item.code = item.code
+            .replace(/(["'`])\/assets\//g, '$1./assets/')
+            .replace(/src=\/assets\//g, 'src=./assets/');
+        } else if (item.type === 'asset' && item.fileName.endsWith('.css')) {
+          const css = typeof item.source === 'string' ? item.source : Buffer.from(item.source).toString('utf8');
+          item.source = css.replace(/url\((["']?)\/assets\//g, 'url($1./');
+        }
+      }
+    }
+  };
+}
+
 export default defineConfig({
-  plugins: [antiIdmAudioPlugin()],
+  base: './',
+  plugins: [antiIdmAudioPlugin(), relativeAssetsBundlePlugin()],
   server: {
     port: 5173,
     strictPort: false,
