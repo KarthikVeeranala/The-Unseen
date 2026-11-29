@@ -33,7 +33,7 @@ from google.genai import types
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = ROOT_DIR / "docs" / "dialogue_manifest.json"
-AUDIO_DIR = ROOT_DIR / "audio"
+AUDIO_DIR = ROOT_DIR / "public" / "assets" / "audio"
 VOICES_DIR = AUDIO_DIR / "voices"
 AUDITION_DIR = AUDIO_DIR / "auditions"
 STATIC_BED_PATH = AUDIO_DIR / "oga_static_ScatterNoise1.mp3"

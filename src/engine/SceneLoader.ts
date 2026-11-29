@@ -1,0 +1,305 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { CollisionWorld } from './Collision';
+import { DoorController, LockerInstance } from '../types/game';
+
+export interface LoadedSchoolEnvironment {
+  root: THREE.Group;
+  mixer: THREE.AnimationMixer;
+  lockerMixers: THREE.AnimationMixer[];
+  doors: DoorController[];
+  lockers: LockerInstance[];
+  roomLights: THREE.PointLight[];
+  schoolKey203: THREE.Object3D | null;
+}
+
+export class SceneLoader {
+  private loader = new GLTFLoader();
+
+  public async loadSchool(
+    scene: THREE.Scene,
+    collision: CollisionWorld
+  ): Promise<LoadedSchoolEnvironment> {
+    const gltf = await this.loader.loadAsync('/assets/School_Layout.glb');
+    const root = gltf.scene;
+    scene.add(root);
+
+    const roomLights: THREE.PointLight[] = [];
+    const mixer = new THREE.AnimationMixer(root);
+
+    // 1. Enforce PS1 crisp NearestFilter sampling across school geometry & gather lights
+    this.enforceNearestTextures(root);
+    root.traverse((obj) => {
+      const m = obj as THREE.Mesh;
+      if (m.isMesh) {
+        m.castShadow = false;
+        m.receiveShadow = false;
+      }
+      if ((obj as THREE.PointLight).isPointLight) {
+        const pt = obj as THREE.PointLight;
+        pt.userData.baseIntensity = pt.intensity;
+        roomLights.push(pt);
+      }
+    });
+
+    root.updateMatrixWorld(true);
+
+    // 2. Register walls & solid obstacles into AABB CollisionWorld
+    const wallKeywords = ['Walls', 'Barricades', 'Upper_Door_Chair_Barricade'];
+    const obstacleKeywords = [
+      'Student_Seating',
+      'Teacher_Desk',
+      'Records_Cabinets',
+      'Worktable',
+      'Flashlight_Table',
+      'Cabinet_01',
+      'Cabinet_02',
+      'TV_Cart',
+      'Waiting_Chair',
+      'Main_Entrance_Closed',
+      'Principal_Desk_Area',
+    ];
+
+    root.traverse((obj) => {
+      const name = obj.name || '';
+      if (wallKeywords.some((k) => name.startsWith(k) || name === k)) {
+        collision.addWallMesh(obj);
+      }
+      const isStaticGroup =
+        name.startsWith('Wall_') ||
+        name.startsWith('Lower_Bypass') ||
+        name.startsWith('Upper_Bypass') ||
+        obstacleKeywords.some((k) => name.startsWith(k));
+
+      if (isStaticGroup) {
+        const box = new THREE.Box3().setFromObject(obj);
+        if (!box.isEmpty()) {
+          const size = new THREE.Vector3();
+          box.getSize(size);
+          if (size.x < 10 && size.z < 10) {
+            collision.addCollider({
+              id: `env_${name}`,
+              minX: box.min.x,
+              maxX: box.max.x,
+              minZ: box.min.z,
+              maxZ: box.max.z,
+              active: true,
+            });
+          }
+        }
+      }
+    });
+
+    this.extractLeafWallColliders(root, collision);
+
+    // 3. Dynamically inject Locker.glb (animated via Locker_Open_Close), Flashlight.glb & School_key_203.glb
+    const { lockers, lockerMixers, schoolKey203 } = await this.placeProps(scene, collision);
+
+    // 4. Bind interactive doors (Door_North*, Door_South*) + Door_AnimatedAction clips
+    const doors = this.bindDoors(root, gltf.animations, mixer, collision);
+
+    return {
+      root,
+      mixer,
+      lockerMixers,
+      doors,
+      lockers,
+      roomLights,
+      schoolKey203,
+    };
+  }
+
+  private enforceNearestTextures(objRoot: THREE.Object3D): void {
+    objRoot.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const mat of mats) {
+        if (!mat) continue;
+        const std = mat as THREE.MeshStandardMaterial;
+        if (std.map) {
+          std.map.magFilter = THREE.NearestFilter;
+          std.map.minFilter = THREE.NearestFilter;
+          std.map.generateMipmaps = false;
+          std.map.needsUpdate = true;
+        }
+      }
+    });
+  }
+
+  private extractLeafWallColliders(root: THREE.Group, collision: CollisionWorld): void {
+    root.traverse((obj) => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      const n = obj.name || '';
+      const parentName = obj.parent?.name || '';
+      if (
+        n.includes('Wall') ||
+        parentName.includes('Wall') ||
+        n.includes('Desk_') ||
+        n.includes('Chair_') ||
+        n.includes('Locker')
+      ) {
+        const box = new THREE.Box3().setFromObject(obj);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        if (!box.isEmpty() && size.y > 0.35 && size.x < 6.5 && size.z < 6.5) {
+          collision.addCollider({
+            id: `mesh_${n}_${Math.round(box.min.x * 10)}`,
+            minX: box.min.x,
+            maxX: box.max.x,
+            minZ: box.min.z,
+            maxZ: box.max.z,
+            active: true,
+          });
+        }
+      }
+    });
+  }
+
+  private async placeProps(
+    scene: THREE.Scene,
+    collision: CollisionWorld
+  ): Promise<{
+    lockers: LockerInstance[];
+    lockerMixers: THREE.AnimationMixer[];
+    schoolKey203: THREE.Object3D | null;
+  }> {
+    const lockers: LockerInstance[] = [];
+    const lockerMixers: THREE.AnimationMixer[] = [];
+    let schoolKey203: THREE.Object3D | null = null;
+
+    // 3 Hallway Lockers with independent Locker_Open_Close animation mixers
+    try {
+      const lockerGltf = await this.loader.loadAsync('/assets/props/Locker.glb');
+      const clip = lockerGltf.animations.find((a) => a.name === 'Locker_Open_Close') ?? lockerGltf.animations[0];
+      const zSlots = [3.3, 4.05, 4.8];
+
+      zSlots.forEach((zPos, i) => {
+        const inst = lockerGltf.scene.clone(true);
+        this.enforceNearestTextures(inst);
+        inst.position.set(-3.78, 0, zPos);
+        inst.rotation.y = Math.PI / 2;
+        scene.add(inst);
+
+        collision.addCollider({
+          id: `locker_${i}`,
+          minX: -4.1,
+          maxX: -3.45,
+          minZ: zPos - 0.33,
+          maxZ: zPos + 0.33,
+          active: true,
+        });
+
+        const lMixer = new THREE.AnimationMixer(inst);
+        lockerMixers.push(lMixer);
+        const action = clip ? lMixer.clipAction(clip) : null;
+        if (action) {
+          action.setLoop(THREE.LoopOnce, 1);
+          action.clampWhenFinished = true;
+        }
+
+        lockers.push({
+          id: `locker_${i}`,
+          root: inst,
+          position: { x: -3.78, y: 0, z: zPos },
+          slam: () => {
+            if (!action) return;
+            action.reset();
+            action.timeScale = 1.65;
+            action.play();
+          },
+        });
+      });
+    } catch (err) {
+      console.warn('Locker.glb load warning:', err);
+    }
+
+    // Flashlight prop on Storage table
+    try {
+      const flashGltf = await this.loader.loadAsync('/assets/props/Flashlight.glb');
+      const flash = flashGltf.scene;
+      this.enforceNearestTextures(flash);
+      flash.position.set(-12.75, 0.81, 8.55);
+      flash.scale.setScalar(1.2);
+      scene.add(flash);
+    } catch (err) {
+      console.warn('Flashlight.glb load warning:', err);
+    }
+
+    // Room 102 key prop placed in Principal_Office (revealed during Stage 1)
+    try {
+      const keyGltf = await this.loader.loadAsync('/assets/props/School_key_203.glb');
+      schoolKey203 = keyGltf.scene;
+      this.enforceNearestTextures(schoolKey203);
+      schoolKey203.position.set(-11.8, 0.83, -8.4);
+      schoolKey203.scale.setScalar(1.4);
+      schoolKey203.visible = false;
+      scene.add(schoolKey203);
+    } catch (err) {
+      console.warn('School_key_203.glb load warning:', err);
+    }
+
+    return { lockers, lockerMixers, schoolKey203 };
+  }
+
+  private bindDoors(
+    root: THREE.Group,
+    animations: THREE.AnimationClip[],
+    mixer: THREE.AnimationMixer,
+    collision: CollisionWorld
+  ): DoorController[] {
+    const doors: DoorController[] = [];
+    const doorPrefixes = ['Door_North', 'Door_South'];
+
+    root.traverse((obj) => {
+      if (!doorPrefixes.some((p) => obj.name.startsWith(p)) || obj.name.includes('Collision')) return;
+      const worldPos = new THREE.Vector3();
+      obj.getWorldPosition(worldPos);
+
+      const childPivot = obj.children[0] ?? obj;
+      const colId = `door_${obj.name}`;
+      collision.addCollider({
+        id: colId,
+        minX: worldPos.x - 0.18,
+        maxX: worldPos.x + 0.18,
+        minZ: worldPos.z - 0.6,
+        maxZ: worldPos.z + 0.6,
+        active: true,
+      });
+
+      const clip = animations.find((a) =>
+        a.tracks.some((t) => t.name.startsWith(`${childPivot.name}.`))
+      );
+      const action = clip ? mixer.clipAction(clip) : null;
+      if (action) {
+        action.setLoop(THREE.LoopOnce, 1);
+        action.clampWhenFinished = true;
+      }
+
+      const baseRotY = obj.rotation.y;
+      const ctrl: DoorController = {
+        id: obj.name,
+        position: { x: worldPos.x, y: worldPos.y, z: worldPos.z },
+        isOpen: false,
+        locked: false,
+        toggle: () => {
+          if (ctrl.locked) return false;
+          ctrl.isOpen = !ctrl.isOpen;
+          collision.setColliderActive(colId, !ctrl.isOpen);
+          if (action) {
+            action.paused = false;
+            action.timeScale = ctrl.isOpen ? 1 : -1;
+            if (ctrl.isOpen) action.reset().play();
+            else action.play();
+          } else {
+            obj.rotation.y = baseRotY + (ctrl.isOpen ? Math.PI * 0.45 : 0);
+          }
+          return true;
+        },
+      };
+      doors.push(ctrl);
+    });
+
+    return doors;
+  }
+}
