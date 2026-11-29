@@ -108,7 +108,20 @@ export class AudioManager {
     const cached = this.buffers.get(url);
     if (cached) return cached;
     try {
-      const res = await fetch(url);
+      // Route via extensionless /api/audio-asset endpoint so download managers (like IDM)
+      // do not hijack .ogg, .mp3, or .wav fetches as external file downloads
+      const apiUrl = `/api/audio-asset?path=${encodeURIComponent(url)}`;
+      let res: Response;
+      try {
+        res = await fetch(apiUrl, {
+          headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        if (!res.ok) throw new Error('API route fallback');
+      } catch {
+        res = await fetch(url, {
+          headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+      }
       if (!res.ok) return null;
       const arr = await res.arrayBuffer();
       const decoded = await this.ctx.decodeAudioData(arr);
