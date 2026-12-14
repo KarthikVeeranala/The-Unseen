@@ -140,17 +140,21 @@ export class AudioManager {
 
     const task = (async () => {
       try {
-        const apiUrl = `/api/audio-asset?path=${encodeURIComponent(url)}`;
-        let res: Response;
-        try {
-          res = await fetch(apiUrl, {
-            headers: { 'X-Requested-With': 'XMLHttpRequest' },
-          });
-          if (!res.ok) throw new Error('API route fallback');
-        } catch {
-          res = await fetch(url, {
-            headers: { 'X-Requested-With': 'XMLHttpRequest' },
-          });
+        let res: Response | null = null;
+        const isLocalDev =
+          typeof window !== 'undefined' &&
+          (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+        if (isLocalDev) {
+          const apiUrl = `/api/audio-asset?path=${encodeURIComponent(url)}`;
+          try {
+            const devRes = await fetch(apiUrl);
+            if (devRes.ok) res = devRes;
+          } catch {
+            res = null;
+          }
+        }
+        if (!res) {
+          res = await fetch(url);
         }
         if (!res.ok) return null;
         const arr = await res.arrayBuffer();
