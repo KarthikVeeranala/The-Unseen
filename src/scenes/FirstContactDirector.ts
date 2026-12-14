@@ -111,7 +111,12 @@ export class FirstContactDirector {
   }
 
   public async continueFromSave(): Promise<void> {
-    const raw = localStorage.getItem('unseen_save_v1');
+    let raw: string | null = null;
+    try {
+      raw = localStorage.getItem('unseen_save_v1');
+    } catch {
+      raw = null;
+    }
     if (!raw) {
       await this.beginStory();
       return;

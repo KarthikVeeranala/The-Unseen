@@ -361,7 +361,14 @@ export class MenuController {
   public refreshContinueButton(): void {
     const btn = this.titleEl.querySelector('#btn-continue');
     if (!btn) return;
-    const hasSave = this.hasPlayedThisSession && Boolean(localStorage.getItem('unseen_save_v1'));
+    let hasSave = false;
+    if (this.hasPlayedThisSession) {
+      try {
+        hasSave = Boolean(localStorage.getItem('unseen_save_v1'));
+      } catch {
+        hasSave = false;
+      }
+    }
     btn.classList.toggle('hidden', !hasSave);
   }
 
